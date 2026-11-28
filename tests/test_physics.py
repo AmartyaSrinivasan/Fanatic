@@ -66,7 +66,7 @@ def test_ball_hold_and_release():
         world.step(1 / 240)
     assert np.array_equal(pos1, ball.position)
 
-    vel = np.array([10.0, 5.0, -2.0])
+    vel = np.array([3.0, 2.0, -1.0])
     world.release(vel)
     world.step(1 / 240)
     expected = vel + world.gravity * (1 / 240)
@@ -88,3 +88,17 @@ def test_hover():
         world.fan.apply(FanCommand([0.0,0.5,0.0], 0.0,0.0,7.4), 1/240)
         world.step(1/240)
     assert (np.linalg.norm(ball.position - [0.0,0.7,0.0])<0.05)
+
+def test_hard_throw_is_capped():
+    world, ball = c()
+    world.grab()
+    world.release([20.0, 0.0, 0.0])
+    assert np.isclose(np.linalg.norm(ball.velocity), world.max_release_speed)
+    assert ball.velocity[0] > 0 and abs(ball.velocity[1]) < 1e-12
+
+
+def test_gentle_throw_unchanged():
+    world, ball = c()
+    world.grab()
+    world.release([1.0, 2.0, 0.0])
+    assert np.allclose(ball.velocity, [1.0, 2.0, 0.0])

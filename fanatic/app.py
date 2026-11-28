@@ -6,14 +6,11 @@ from fanatic.fan import Fan
 from fanatic.interfaces import FanCommand, Observation
 import time
 from fanatic.controller import Controller
+from fanatic.visuals import FloorTiles, to_vec, draw_box_wireframe, draw_floor_grid, make_shadow, update_shadow, draw_floor
 
 fps = 60
 dt = 1 / 240
 steps = 4
-
-
-def to_vec(arr):
-    return vector(arr[0], arr[1], arr[2])
 
 
 def run():
@@ -35,6 +32,8 @@ def run():
     ball_visual = sphere(
         pos=to_vec(ball.position), radius=ball.radius, color=color.orange
     )
+    ball_shadow = make_shadow(ball.radius)
+    fan_shadow = make_shadow(0.06)
 
     nag = label(text="Put the ball down.", height=24, color=color.red,
                 box=False, visible=False, pos=to_vec(ball.position))
@@ -68,7 +67,11 @@ def run():
     scene.center = to_vec(centre)
     
     size = box_max - box_min
-    box(pos=to_vec(centre), size=to_vec(size), opacity=0.15, pickable=False)
+    draw_box_wireframe(box_min, box_max)
+    floor = FloorTiles(box_min, box_max)
+    draw_box_wireframe(box_min, box_max)
+    draw_floor_grid(box_min, box_max)
+    draw_floor_grid(box_min, box_max)
 
     history = []
 
@@ -148,7 +151,10 @@ def run():
         fan_visual.axis = to_vec(0.08 * world.fan.direction())
         jet_visual.pos = to_vec(world.fan.position)
         jet_visual.axis = to_vec(0.4 * world.fan.direction())
-
+        update_shadow(ball_shadow, world.ball.position, box_min, box_max, ball.radius)
+        update_shadow(fan_shadow, world.fan.position, box_min, box_max, 0.06)
+        floor.update(world.fan.position)
+        
         nag.visible = controller.is_grumpy
         nag.pos = to_vec(world.fan.position + np.array([0.0, -0.3, 0.0]))
         hand.visible = controller.is_grumpy

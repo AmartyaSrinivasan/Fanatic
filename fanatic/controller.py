@@ -13,8 +13,29 @@ DODGE_SPRING = 20.0
 DODGE_DAMPING = 5.0
 GRUMPY_AFTER = 30.0
 CLEARANCE = 0.25
+LOOKAHEAD = 0.3
+DODGE_DISTANCE = 0.5
 seed = 0
 
+def _dodge_incoming(fan_pos, ball_pos, ball_vel, gravity):
+    speed = np.linalg.norm(ball_vel)
+    if speed < 2.5:
+        return None
+    times = np.linspace(0.0, LOOKAHEAD, 10)
+    path = [ball_pos + ball_vel * t + 0.5 * gravity * t ** 2 for t in times]
+    distances = [np.linalg.norm(fan_pos - p) for p in path]
+    i = int(np.argmin(distances))
+    if distances[i] >= CLEARANCE:
+        return None
+
+    heading = ball_vel / speed
+    out = fan_pos - path[i]
+    out = out - np.dot(out, heading) * heading
+    if np.linalg.norm(out) < 1e-6:
+        out = np.cross(heading, [0.0, 1.0, 0.0])
+        if np.linalg.norm(out) < 1e-6:
+            out = np.cross(heading, [1.0, 0.0, 0.0])
+    return fan_pos + DODGE_DISTANCE * out / np.linalg.norm(out)
 
 def _plane_basis(normal):
     n = normal / np.linalg.norm(normal)
@@ -157,6 +178,12 @@ class Controller:
 
         attenuation = min(1.0, k_decay * nozzle_d / z) if z > 1e-6 else 1.0
         airflow = u / attenuation if attenuation > 1e-6 else u
+
+        dodge = _dodge_incoming(obs.fan_position, obs.ball_position,
+                                obs.ball_velocity, obs.gravity)
+        if dodge is not None:
+            fan_target = dodge
+            airflow = 0.0
 
         fan_target = _safe_target(obs.fan_position, fan_target, obs.ball_position)
 

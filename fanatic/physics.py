@@ -11,7 +11,7 @@ class Ball:
 
 
 class World:
-    def __init__(self, ball, box_min, box_max, gravity, restitution=0.8, fan=None, jet=None):
+    def __init__(self, ball, box_min, box_max, gravity, restitution=0.8, fan=None, jet=None, max_release_speed = 10.0):
         self.ball = ball
         self.box_min = box_min
         self.box_max = box_max
@@ -20,6 +20,7 @@ class World:
         self.held = False
         self.fan = fan
         self.jet = jet
+        self.max_release_speed = max_release_speed
 
     def step(self, dt):
         if self.held:
@@ -58,7 +59,11 @@ class World:
 
     def release(self, velocity):
         self.held = False
-        self.ball.velocity = np.array(velocity, dtype=float)
+        velocity = np.array(velocity, dtype=float)
+        speed = np.linalg.norm(velocity)
+        if speed > self.max_release_speed:
+            velocity = velocity * (self.max_release_speed / speed)
+        self.ball.velocity = velocity
 
     def in_contact(self, tol=0.001):
         low = self.box_min + self.ball.radius
