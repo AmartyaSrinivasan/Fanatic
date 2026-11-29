@@ -84,10 +84,11 @@ def run():
     slider(bind=set_mass, min=0.02, max=0.15, value=0.05, length=300)
     scene.append_to_caption("\nGravity (m/s²)  ")
     slider(bind=set_gravity, min=2.0, max=15.0, value=9.81, length=300)
+    scene.forward = vector(-0.66, -0.22, -0.73)
+    scene.range = 2.6
     scene.append_to_caption("\n\n")
     readout = wtext(text="")
 
-    # Mouse
     history = []
 
     def record():
@@ -138,7 +139,6 @@ def run():
     scene.bind("mousemove", on_move)
     scene.bind("mouseup", on_up)
 
-    # Main loop
     while True:
         rate(fps)
         for _ in range(steps):
