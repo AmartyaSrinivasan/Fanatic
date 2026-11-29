@@ -87,6 +87,7 @@ def run():
     target = np.array([0.0, 1.5, 0.0])
     target_visual = sphere(pos=to_vec(target), radius=0.04, color=TARGET_AMBER, pickable=False)
     dragging_target = [False]
+    move_target_mode = [False]
 
     nag = label(text="Put the ball down.", height=24, color=color.red,
                 box=False, visible=False, pos=to_vec(ball.position))
@@ -116,6 +117,10 @@ def run():
         xray_on[0] = not xray_on[0]
         b.text = "X-ray: on" if xray_on[0] else "X-ray: off"
 
+    def toggle_move_target(b):
+        move_target_mode[0] = not move_target_mode[0]
+        b.text = "Move target: on" if move_target_mode[0] else "Move target: off"
+
     def start_timer():
         settings = (round(world.ball.mass, 3), round(-world.gravity[1], 2),
                     controller.estimation_enabled)
@@ -141,6 +146,8 @@ def run():
     button(pos=panel.caption_anchor, text="X-ray: off", bind=toggle_xray)
     panel.append_to_caption(" ")
     button(pos=panel.caption_anchor, text="Fling test", bind=fling_test)
+    panel.append_to_caption(" ")
+    button(pos=panel.caption_anchor, text="Move target: off", bind=toggle_move_target)
     scene.forward = vector(-0.66, -0.22, -0.73)
     scene.range = 2.6
     panel.append_to_caption("\n\n")
@@ -166,18 +173,21 @@ def run():
         history.append((time.perf_counter(), world.ball.position.copy()))
 
     def on_down(evt):
-        p = scene.mouse.project(normal=scene.forward, point=ball_visual.pos)
+        if not move_target_mode[0]:
+            p = scene.mouse.project(normal=scene.forward, point=ball_visual.pos)
+            if p is not None and mag(p - ball_visual.pos) < 4 * ball_visual.radius:
+                world.grab()
+                timer.cancel()
+                tail.reset(world.ball.position)
+                scene.userzoom = False
+                scene.userspin = False
+                scene.userpan = False
+                history.clear()
+                record()
+                return
+
         q = scene.mouse.project(normal=scene.forward, point=target_visual.pos)
-        if p is not None and mag(p - ball_visual.pos) < 4 * ball_visual.radius:
-            world.grab()
-            timer.cancel()
-            tail.reset(world.ball.position)
-            scene.userzoom = False
-            scene.userspin = False
-            scene.userpan = False
-            history.clear()
-            record()
-        elif q is not None and mag(q - target_visual.pos) < 0.15:
+        if q is not None and mag(q - target_visual.pos) < 0.15:
             dragging_target[0] = True
             scene.userzoom = False
             scene.userspin = False
@@ -270,7 +280,10 @@ def run():
         ball_visual.pos = to_vec(world.ball.position)
         settled = timer.is_calm(world.ball.position, world.ball.velocity, target)
         target_visual.color = TARGET if settled else TARGET_AMBER
-        target_visual.radius = 0.06 if settled else 0.04
+        if move_target_mode[0]:
+            target_visual.radius = 0.08
+        else:
+            target_visual.radius = 0.06 if settled else 0.04
         fan_direction = world.fan.direction()
         fan_model.update(world.fan.position, fan_direction, world.fan.airflow, 1 / fps)
         air_at_ball = np.linalg.norm(world.jet.air_velocity(
