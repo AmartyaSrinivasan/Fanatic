@@ -116,7 +116,7 @@ class Controller:
             if self.next_dodge <= 0:
                 kick = np.array([self.rng.gauss(0, 1) for _ in range(3)])
                 kick = kick / np.linalg.norm(kick)
-                if np.dot(kick, outward) < 0:      # never dodge toward the ball
+                if np.dot(kick, outward) < 0:
                     kick = -kick
                 self.dodge_velocity = DODGE_SPEED * kick
                 self.next_dodge = self.rng.uniform(1.5, 4.0)
@@ -152,7 +152,7 @@ class Controller:
         force = self.estimator.mass * (accel - obs.gravity)
         force_mag = np.linalg.norm(force)
         if force_mag < 1e-9:
-            direction = np.array([0.0, 1.0, 0.0])   # nothing needed: just point up
+            direction = np.array([0.0, 1.0, 0.0])
         else:
             direction = force / force_mag
 

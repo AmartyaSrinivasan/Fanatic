@@ -3,7 +3,6 @@ from fanatic.interfaces import FanCommand
 
 
 def _cap_vector(v: np.ndarray, max_len: float) -> np.ndarray:
-    """Shorten v to max_len if it is longer, keeping its direction."""
     norm = np.linalg.norm(v)
     if norm > max_len and norm > 0:
         return v * (max_len / norm)
@@ -11,7 +10,6 @@ def _cap_vector(v: np.ndarray, max_len: float) -> np.ndarray:
 
 
 def _angles_to_dir(tilt: float, turn: float) -> np.ndarray:
-    """Unit vector from tilt (radians from +y) and turn (radians from +x toward +z)."""
     return np.array([
         np.sin(tilt) * np.cos(turn),
         np.cos(tilt),
@@ -20,10 +18,9 @@ def _angles_to_dir(tilt: float, turn: float) -> np.ndarray:
 
 
 def _rotate_toward(a: np.ndarray, b: np.ndarray, step: float) -> np.ndarray:
-    """Rotate unit vector a toward unit vector b by `step` radians."""
     perp = b - np.dot(a, b) * a
     n = np.linalg.norm(perp)
-    if n < 1e-9:  # a and b parallel or opposite: pick any perpendicular
+    if n < 1e-9:
         perp = np.cross(a, [1.0, 0.0, 0.0])
         if np.linalg.norm(perp) < 1e-9:
             perp = np.cross(a, [0.0, 0.0, 1.0])
@@ -93,7 +90,6 @@ class Fan:
         self.velocity += change
         self.position += self.velocity * dt
 
-        # Rotate toward the commanded aim within angular limits
         target_dir = _angles_to_dir(command.tilt, command.turn)
         angle = np.arccos(np.clip(np.dot(self.dir, target_dir), -1.0, 1.0))
 
@@ -113,5 +109,4 @@ class Fan:
             self.dir = _rotate_toward(self.dir, target_dir, step)
             self.dir = self.dir / np.linalg.norm(self.dir)
 
-        # Airflow within its limits
         self.airflow = float(np.clip(command.airflow, self.airflow_min, self.airflow_max))

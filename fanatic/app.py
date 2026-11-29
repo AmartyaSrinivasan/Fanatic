@@ -7,16 +7,16 @@ from fanatic.interfaces import Observation
 import time
 from fanatic.controller import Controller
 from fanatic.visuals import (CometTail, FloorTiles, to_vec, draw_box_wireframe,
-                             draw_floor_grid, make_shadow, update_shadow, AirStreaks)
+                             draw_floor_grid, make_shadow, update_shadow, AirStreaks, FanModel)
 
-BACKGROUND = vector(0.06, 0.07, 0.11)   # deep navy, softer than black
-FLOOR      = vector(0.13, 0.15, 0.20)   # dark slate
-GRID       = vector(0.25, 0.30, 0.40)   # muted blue-grey
-EDGES      = vector(0.35, 0.40, 0.50)   # box outline
-BALL       = vector(1.00, 0.55, 0.15)   # warm orange: the hero
-TARGET     = vector(0.20, 0.85, 0.75)   # teal: where it should go
-FAN        = vector(0.75, 0.78, 0.82)   # light steel
-AIR        = vector(0.40, 0.80, 1.00)   # sky blue: the jet
+BACKGROUND = vector(0.06, 0.07, 0.11)
+FLOOR      = vector(0.13, 0.15, 0.20)
+GRID       = vector(0.25, 0.30, 0.40)
+EDGES      = vector(0.35, 0.40, 0.50)
+BALL       = vector(1.00, 0.55, 0.15)
+TARGET     = vector(0.20, 0.85, 0.75)
+FAN        = vector(0.75, 0.78, 0.82)
+AIR        = vector(0.40, 0.80, 1.00)
 
 fps = 60
 dt = 1 / 240
@@ -38,36 +38,32 @@ def run():
     world = World(ball, box_min, box_max, gravity, fan=fan, jet=JetModel())
     controller = Controller(world.jet, ball.radius)
 
-    # Room
     centre = (box_min + box_max) / 2
     scene.center = to_vec(centre)
     floor = FloorTiles(box_min, box_max, colour=FLOOR)
     draw_floor_grid(box_min, box_max, spacing=0.25, colour=GRID)
     draw_box_wireframe(box_min, box_max, colour=EDGES)
 
-    # Objects
     tail = CometTail(ball.radius, BALL)
-    fan_visual = cylinder(pos=to_vec(fan.position), axis=to_vec(0.08 * fan.direction()),
-                          radius=0.06, color=FAN, pickable=False)
+    fan_model = FanModel(FAN)
     air = AirStreaks(AIR, BACKGROUND)
     ball_visual = sphere(pos=to_vec(ball.position), radius=ball.radius, color=BALL)
     ball_shadow = make_shadow(ball.radius)
-    fan_shadow = make_shadow(0.06)
+    fan_shadow = make_shadow(0.15)
 
     target = np.array([0.0, 1.5, 0.0])
     sphere(pos=to_vec(target), radius=0.04, color=TARGET, pickable=False)
 
-    # Easter egg
     nag = label(text="Put the ball down.", height=24, color=color.red,
                 box=False, visible=False, pos=to_vec(ball.position))
     skin = vector(0.95, 0.76, 0.6)
     parts = [
-        box(pos=vector(0, 0, 0), size=vector(0.12, 0.08, 0.06), color=skin),                # fist
-        box(pos=vector(0, 0.09, 0.005), size=vector(0.026, 0.11, 0.026), color=skin),       # middle finger
-        box(pos=vector(-0.045, 0.045, 0.02), size=vector(0.024, 0.024, 0.03), color=skin),  # folded knuckles
+        box(pos=vector(0, 0, 0), size=vector(0.12, 0.08, 0.06), color=skin),
+        box(pos=vector(0, 0.09, 0.005), size=vector(0.026, 0.11, 0.026), color=skin),
+        box(pos=vector(-0.045, 0.045, 0.02), size=vector(0.024, 0.024, 0.03), color=skin),
         box(pos=vector(-0.02, 0.045, 0.02), size=vector(0.024, 0.024, 0.03), color=skin),
         box(pos=vector(0.03, 0.045, 0.02), size=vector(0.024, 0.024, 0.03), color=skin),
-        box(pos=vector(0.0, -0.01, 0.04), size=vector(0.08, 0.022, 0.022), color=skin),     # thumb
+        box(pos=vector(0.0, -0.01, 0.04), size=vector(0.08, 0.022, 0.022), color=skin),
     ]
     hand = compound(parts, visible=False, pickable=False)
     hand_yaw = 0.0
@@ -160,12 +156,18 @@ def run():
                         f"Estimated: {controller.estimator.mass:.3f} kg")
 
         ball_visual.pos = to_vec(world.ball.position)
-        fan_visual.pos = to_vec(world.fan.position)
-        fan_visual.axis = to_vec(0.08 * world.fan.direction())
-        air.update(world.fan.position, world.fan.direction(), world.fan.airflow, 1 / fps,
-                   world.ball.position, ball.radius)
+        fan_direction = world.fan.direction()
+        fan_model.update(world.fan.position, fan_direction, world.fan.airflow, 1 / fps)
+        air_at_ball = np.linalg.norm(world.jet.air_velocity(
+            world.ball.position, world.fan.position, fan_direction, world.fan.airflow))
+        if controller.is_grumpy:
+            strength = 1.0
+        else:
+            strength = float(np.clip((air_at_ball - 1.0) / 9.0, 0.0, 1.0))
+        air.update(world.fan.position, fan_direction, world.fan.airflow, 1 / fps,
+                   world.ball.position, ball.radius, strength)
         update_shadow(ball_shadow, world.ball.position, box_min, box_max, ball.radius)
-        update_shadow(fan_shadow, world.fan.position, box_min, box_max, 0.06)
+        update_shadow(fan_shadow, world.fan.position, box_min, box_max, 0.15)
         floor.update(world.fan.position)
         tail.update(world.ball.position, 1 / fps)
 

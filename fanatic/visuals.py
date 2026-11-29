@@ -1,5 +1,5 @@
 import numpy as np
-from vpython import vector, curve, color, cylinder, box, sphere, cone
+from vpython import vector, curve, color, cylinder, box, sphere, compound, ellipsoid
 from collections import deque
 import random
 
@@ -11,7 +11,8 @@ BALL       = vector(1.00, 0.55, 0.15)
 TARGET     = vector(0.20, 0.85, 0.75)
 FAN        = vector(0.75, 0.78, 0.82)
 AIR        = vector(0.40, 0.80, 1.00)
-
+FAN_BODY   = vector(0.20, 0.45, 0.85)
+body_colour = FAN_BODY
 def to_vec(arr):
     return vector(arr[0], arr[1], arr[2])
 
@@ -154,9 +155,9 @@ class AirStreaks:
         s["radial"] = self.rng.uniform(0.0, 0.8)
         s["phase"] = self.rng.uniform(0, 2 * np.pi)
 
-    def update(self, fan_pos, fan_dir, airflow, frame_dt, ball_pos, ball_radius):
+    def update(self, fan_pos, fan_dir, airflow, frame_dt, ball_pos, ball_radius, strength):
         self.time += frame_dt
-        if airflow < 0.5:
+        if strength <= 0.0:
             for s in self.streaks:
                 s["curve"].visible = False
             return
@@ -185,9 +186,49 @@ class AirStreaks:
                 self._respawn(s)
                 s["curve"].visible = False
                 continue
-            fade = np.sin(np.pi * min(1.0, s["along"] / self.length))
+            fade = np.sin(np.pi * min(1.0, s["along"] / self.length)) * strength
             c = s["curve"]
             c.clear()
             c.append(pos=pts)
             c.color = self.background + (self.colour - self.background) * fade
             c.visible = True
+
+class FanModel:
+    def __init__(self, colour, blades=3, blade_length=0.13, blade_width=0.07,
+                 blade_thickness=0.01, hub_radius=0.022, pitch_deg=25, spin_rate=2.0):
+        self.spin_rate = spin_rate
+        self.angle = 0.0
+
+        parts = [sphere(pos=vector(0, 0, 0), radius=hub_radius, color=colour)]
+        centre = hub_radius + blade_length / 2 - 0.01
+        for k in range(blades):
+            a = 2 * np.pi * k / blades
+            radial = vector(0, np.cos(a), np.sin(a))
+            blade = ellipsoid(pos=centre * radial,
+                              axis=vector(blade_thickness, 0, 0),
+                              up=radial,
+                              size=vector(blade_thickness, blade_length, blade_width),
+                              color=colour)
+            blade.rotate(angle=np.radians(pitch_deg), axis=radial, origin=blade.pos)
+            parts.append(blade)
+        self.blades = compound(parts, origin=vector(0, 0, 0), pickable=False)
+        self.size_along_axis = self.blades.size.x
+        self.body_gap = 0.04
+        self.body_length = 0.12
+        self.body = cylinder(radius=0.035, color=body_colour, pickable=False)
+        self.axle = cylinder(radius=0.006, color=body_colour, pickable=False)
+
+    def update(self, position, direction, airflow, frame_dt):
+        d = direction / np.linalg.norm(direction)
+        self.axle.pos = to_vec(position)
+        self.axle.axis = to_vec(-d * self.body_gap)
+        self.body.pos = to_vec(position - d * self.body_gap)
+        self.body.axis = to_vec(-d * self.body_length)
+        self.angle += self.spin_rate * airflow * frame_dt
+        helper = np.array([0.0, 1.0, 0.0]) if abs(d[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+        e1 = np.cross(d, helper)
+        e1 = e1 / np.linalg.norm(e1)
+        e2 = np.cross(d, e1)
+        self.blades.pos = to_vec(position)
+        self.blades.axis = to_vec(d * self.size_along_axis)
+        self.blades.up = to_vec(np.cos(self.angle) * e1 + np.sin(self.angle) * e2)
