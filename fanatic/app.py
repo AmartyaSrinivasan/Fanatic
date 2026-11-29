@@ -7,12 +7,14 @@ from fanatic.fan import Fan
 from fanatic.interfaces import Observation
 import time
 from fanatic.controller import Controller, CLEARANCE
+from fanatic.stats import RecoveryTimer
 from fanatic.visuals import (CometTail, FloorTiles, to_vec, draw_box_wireframe,
                              draw_floor_grid, make_shadow, update_shadow, AirStreaks, FanModel, XRay)
 from fanatic.visuals import BACKGROUND, FLOOR, GRID, EDGES, BALL, TARGET, FAN, AIR
 
 TRUE_RED   = vector(0.95, 0.35, 0.35)
 EST_BLUE   = vector(0.35, 0.60, 1.00)
+TARGET_AMBER = vector(0.95, 0.75, 0.25)
 
 PAGE_CSS = """<style>
 body { background: #0f1119 !important; color: #c8cfdc; font-family: sans-serif; }
@@ -80,7 +82,7 @@ def run():
     draw_box_wireframe(inner_min, inner_max, colour=vector(0.18, 0.22, 0.30))
 
     target = np.array([0.0, 1.5, 0.0])
-    target_visual = sphere(pos=to_vec(target), radius=0.04, color=TARGET, pickable=False)
+    target_visual = sphere(pos=to_vec(target), radius=0.04, color=TARGET_AMBER, pickable=False)
     dragging_target = [False]
 
     nag = label(text="Put the ball down.", height=24, color=color.red,
@@ -123,6 +125,10 @@ def run():
     scene.range = 2.6
     panel.append_to_caption("\n\n")
     readout = wtext(pos=panel.caption_anchor, text="")
+    timer = RecoveryTimer()
+    stats_prompt = "Throw the ball to start the stopwatch."
+    panel.append_to_caption("\n")
+    stats_text = wtext(pos=panel.caption_anchor, text=stats_prompt)
     panel.append_to_caption(
         "\n<b style='font-size:16px'>"
         "<span style='color:#f25959'>Real</span> vs "
@@ -146,6 +152,7 @@ def run():
         q = scene.mouse.project(normal=scene.forward, point=target_visual.pos)
         if p is not None and mag(p - ball_visual.pos) < 4 * ball_visual.radius:
             world.grab()
+            timer.cancel()
             tail.reset(world.ball.position)
             scene.userzoom = False
             scene.userspin = False
@@ -194,6 +201,10 @@ def run():
             world.release(
                 (history[-1][1] - history[0][1]) / (history[-1][0] - history[0][0])
             )
+        settings = (round(world.ball.mass, 3), round(-world.gravity[1], 2),
+                    controller.estimation_enabled)
+        timer.start(sim_time, float(np.linalg.norm(world.ball.velocity)), settings)
+        timer.update(sim_time, world.ball.position, world.ball.velocity, target, world.fan.position)
 
     scene.bind("mousedown", on_down)
     scene.bind("mousemove", on_move)
@@ -219,6 +230,7 @@ def run():
             world.step(dt)
 
         sim_time += steps * dt
+        timer.update(sim_time, world.ball.position, world.ball.velocity, target, world.fan.position)
         frame_count += 1
         if frame_count % 6 == 0:
             true_curve.plot(sim_time, world.ball.mass)
@@ -226,8 +238,24 @@ def run():
             label_text = "Estimated" if controller.estimation_enabled else "Assumed"
             readout.text = (f"True mass: {world.ball.mass:.3f} kg    "
                             f"{label_text}: {controller.mass_in_use:.3f} kg")
+            if timer.active:
+                stats_text.text = (f"Recovering… {sim_time - timer.start_time:.2f} s · "
+                                   f"throw {timer.throw_speed:.1f} m/s · closest {timer.closest:.2f} m")
+            elif timer.result == "recovered":
+                best = timer.best[timer.settings]
+                stats_text.text = (f"Thrown at {timer.throw_speed:.1f} m/s → recovered in "
+                                   f"{timer.last_time:.2f} s · closest {timer.closest:.2f} m · "
+                                   f"best {best:.2f} s")
+            elif timer.result == "failed":
+                stats_text.text = (f"Not recovered within {timer.timeout:.0f} s · "
+                                   f"throw {timer.throw_speed:.1f} m/s · closest {timer.closest:.2f} m")
+            else:
+                stats_text.text = stats_prompt
 
         ball_visual.pos = to_vec(world.ball.position)
+        settled = timer.is_calm(world.ball.position, world.ball.velocity, target)
+        target_visual.color = TARGET if settled else TARGET_AMBER
+        target_visual.radius = 0.06 if settled else 0.04
         fan_direction = world.fan.direction()
         fan_model.update(world.fan.position, fan_direction, world.fan.airflow, 1 / fps)
         air_at_ball = np.linalg.norm(world.jet.air_velocity(
