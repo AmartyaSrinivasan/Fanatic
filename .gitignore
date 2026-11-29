@@ -1,2 +1,2 @@
 venv/
-scratch_*.py
+scratch_*.py__pycache__/
