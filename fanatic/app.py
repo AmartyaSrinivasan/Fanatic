@@ -1,5 +1,6 @@
 import numpy as np
-from vpython import box, sphere, vector, rate, color, scene, mag, cylinder, arrow, slider, wtext, label, compound
+from vpython import (box, sphere, vector, rate, color, scene, mag, cylinder, arrow,
+                     slider, wtext, label, compound, graph, gcurve, canvas)
 from fanatic.physics import Ball, World
 from fanatic.jet import JetModel
 from fanatic.fan import Fan
@@ -17,6 +18,26 @@ BALL       = vector(1.00, 0.55, 0.15)
 TARGET     = vector(0.20, 0.85, 0.75)
 FAN        = vector(0.75, 0.78, 0.82)
 AIR        = vector(0.40, 0.80, 1.00)
+TRUE_RED   = vector(0.95, 0.35, 0.35)
+EST_BLUE   = vector(0.35, 0.60, 1.00)
+
+PAGE_CSS = """<style>
+body { background: #0f1119 !important; color: #c8cfdc; font-family: sans-serif; }
+.ui-slider { background: #2a3040 !important; border: 1px solid #3d4558 !important; }
+.ui-slider-handle { background: #4a8ef0 !important; border: none !important; }
+::-webkit-scrollbar { width: 10px; background: #0f1119; }
+::-webkit-scrollbar-thumb { background: #2a3040; border-radius: 5px; }
+.js-plotly-plot, .plot-container { background: #0f1119 !important; }
+.main-svg { background: transparent !important; }
+.bglayer rect, .legend .bg { fill: #0f1119 !important; }
+.gridlayer path, .zerolinelayer path { stroke: #262c3a !important; }
+.main-svg text { fill: #c8cfdc !important; }
+.modebar { display: none !important; }
+</style>"""
+
+SCENE_WIDTH = 820
+SCENE_HEIGHT = 700
+PANEL_WIDTH = 420
 
 fps = 60
 dt = 1 / 240
@@ -24,10 +45,16 @@ steps = 4
 
 
 def run():
-    scene.width = 1200
-    scene.height = 770
+    scene.append_to_title(PAGE_CSS)
+    scene.width = SCENE_WIDTH
+    scene.height = SCENE_HEIGHT
+    scene.align = "left"
     scene.background = BACKGROUND
     scene.ambient = color.gray(0.35)
+
+    panel = canvas(width=PANEL_WIDTH, height=1, align="right", background=BACKGROUND)
+    scene.select()
+
     box_min = np.array([-2.0, 0.0, -1.5])
     box_max = np.array([2.0, 3.0, 1.5])
     gravity = np.array([0.0, -9.81, 0.0])
@@ -79,14 +106,26 @@ def run():
     def set_gravity(s):
         world.gravity = np.array([0.0, -s.value, 0.0])
 
-    scene.append_to_caption("\nBall mass (kg)  ")
-    slider(bind=set_mass, min=0.02, max=0.15, value=0.05, length=300)
-    scene.append_to_caption("\nGravity (m/s²)  ")
-    slider(bind=set_gravity, min=2.0, max=15.0, value=9.81, length=300)
+    panel.append_to_caption("<h2 style='margin:4px 0'>Fanatic</h2>Ball mass (kg)  ")
+    slider(pos=panel.caption_anchor, bind=set_mass, min=0.02, max=0.15, value=0.05, length=260)
+    panel.append_to_caption("\n\nGravity (m/s²)  ")
+    slider(pos=panel.caption_anchor, bind=set_gravity, min=2.0, max=15.0, value=9.81, length=260)
     scene.forward = vector(-0.66, -0.22, -0.73)
     scene.range = 2.6
-    scene.append_to_caption("\n\n")
-    readout = wtext(text="")
+    panel.append_to_caption("\n\n")
+    readout = wtext(pos=panel.caption_anchor, text="")
+    panel.append_to_caption(
+        "\n<b style='font-size:16px'>"
+        "<span style='color:#f25959'>Real</span> vs "
+        "<span style='color:#5999ff'>estimated</span> mass</b>\n")
+
+    mass_graph = graph(width=PANEL_WIDTH, height=260, align="right", ymin=0.0, ymax=0.16,
+                       scroll=True, xmin=0, xmax=20, fast=False,
+                       background=BACKGROUND, foreground=color.white)
+    true_curve = gcurve(graph=mass_graph, color=TRUE_RED, width=2)
+    est_curve = gcurve(graph=mass_graph, color=EST_BLUE, width=2)
+    sim_time = 0.0
+    frame_count = 0
 
     history = []
 
@@ -169,6 +208,12 @@ def run():
             command = controller.update(obs, dt)
             world.fan.apply(command, dt)
             world.step(dt)
+
+        sim_time += steps * dt
+        frame_count += 1
+        if frame_count % 6 == 0:
+            true_curve.plot(sim_time, world.ball.mass)
+            est_curve.plot(sim_time, controller.estimator.mass)
 
         readout.text = (f"True mass: {world.ball.mass:.3f} kg    "
                         f"Estimated: {controller.estimator.mass:.3f} kg")
