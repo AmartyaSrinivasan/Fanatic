@@ -35,6 +35,7 @@ button { background: #2a3040; color: #c8cfdc; border: 1px solid #3d4558;
 SCENE_WIDTH = 820
 SCENE_HEIGHT = 700
 PANEL_WIDTH = 420
+FLING_VELOCITY = np.array([3.0, 2.0, 0.0])
 
 fps = 60
 dt = 1 / 240
@@ -61,6 +62,8 @@ def run():
     ball = Ball(position=np.array([0.0, 0.7, 0.0]), velocity=np.zeros(3))
     world = World(ball, box_min, box_max, gravity, fan=fan, jet=JetModel())
     controller = Controller(world.jet, ball.radius)
+    timer = RecoveryTimer()
+    sim_time = 0.0
 
     centre = (box_min + box_max) / 2
     scene.center = to_vec(centre)
@@ -113,6 +116,21 @@ def run():
         xray_on[0] = not xray_on[0]
         b.text = "X-ray: on" if xray_on[0] else "X-ray: off"
 
+    def start_timer():
+        settings = (round(world.ball.mass, 3), round(-world.gravity[1], 2),
+                    controller.estimation_enabled)
+        timer.start(sim_time, float(np.linalg.norm(world.ball.velocity)), settings)
+        timer.update(sim_time, world.ball.position, world.ball.velocity, target, world.fan.position)
+
+    def fling_test(b):
+        if world.held:
+            return
+        world.ball.position = target.copy()
+        controller.reset()
+        tail.reset(world.ball.position)
+        world.release(FLING_VELOCITY)
+        start_timer()
+
     panel.append_to_caption("<h2 style='margin:4px 0'>Fanatic</h2>Ball mass (kg)  ")
     slider(pos=panel.caption_anchor, bind=set_mass, min=0.02, max=0.15, value=0.05, length=260)
     panel.append_to_caption("\n\nGravity (m/s²)  ")
@@ -121,11 +139,12 @@ def run():
     button(pos=panel.caption_anchor, text="Estimator: on", bind=toggle_estimator)
     panel.append_to_caption(" ")
     button(pos=panel.caption_anchor, text="X-ray: off", bind=toggle_xray)
+    panel.append_to_caption(" ")
+    button(pos=panel.caption_anchor, text="Fling test", bind=fling_test)
     scene.forward = vector(-0.66, -0.22, -0.73)
     scene.range = 2.6
     panel.append_to_caption("\n\n")
     readout = wtext(pos=panel.caption_anchor, text="")
-    timer = RecoveryTimer()
     stats_prompt = "Throw the ball to start the stopwatch."
     panel.append_to_caption("\n")
     stats_text = wtext(pos=panel.caption_anchor, text=stats_prompt)
@@ -139,7 +158,6 @@ def run():
                        background=BACKGROUND, foreground=color.white)
     true_curve = gcurve(graph=mass_graph, color=TRUE_RED, width=2)
     est_curve = gcurve(graph=mass_graph, color=EST_BLUE, width=2)
-    sim_time = 0.0
     frame_count = 0
 
     history = []
@@ -201,10 +219,7 @@ def run():
             world.release(
                 (history[-1][1] - history[0][1]) / (history[-1][0] - history[0][0])
             )
-        settings = (round(world.ball.mass, 3), round(-world.gravity[1], 2),
-                    controller.estimation_enabled)
-        timer.start(sim_time, float(np.linalg.norm(world.ball.velocity)), settings)
-        timer.update(sim_time, world.ball.position, world.ball.velocity, target, world.fan.position)
+        start_timer()
 
     scene.bind("mousedown", on_down)
     scene.bind("mousemove", on_move)
