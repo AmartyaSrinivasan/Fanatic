@@ -1,6 +1,6 @@
 import numpy as np
 from vpython import (box, sphere, vector, rate, color, scene, mag,
-                     slider, wtext, label, compound, graph, gcurve, canvas)
+                     slider, wtext, label, compound, graph, gcurve, canvas, button)
 from fanatic.physics import Ball, World
 from fanatic.jet import JetModel
 from fanatic.fan import Fan
@@ -18,6 +18,8 @@ PAGE_CSS = """<style>
 body { background: #0f1119 !important; color: #c8cfdc; font-family: sans-serif; }
 .ui-slider { background: #2a3040 !important; border: 1px solid #3d4558 !important; }
 .ui-slider-handle { background: #4a8ef0 !important; border: none !important; }
+button { background: #2a3040; color: #c8cfdc; border: 1px solid #3d4558;
+         border-radius: 4px; padding: 4px 10px; cursor: pointer; }
 ::-webkit-scrollbar { width: 10px; background: #0f1119; }
 ::-webkit-scrollbar-thumb { background: #2a3040; border-radius: 5px; }
 .js-plotly-plot, .plot-container { background: #0f1119 !important; }
@@ -99,10 +101,16 @@ def run():
     def set_gravity(s):
         world.gravity = np.array([0.0, -s.value, 0.0])
 
+    def toggle_estimator(b):
+        controller.estimation_enabled = not controller.estimation_enabled
+        b.text = "Estimator: on" if controller.estimation_enabled else "Estimator: off"
+
     panel.append_to_caption("<h2 style='margin:4px 0'>Fanatic</h2>Ball mass (kg)  ")
     slider(pos=panel.caption_anchor, bind=set_mass, min=0.02, max=0.15, value=0.05, length=260)
     panel.append_to_caption("\n\nGravity (m/s²)  ")
     slider(pos=panel.caption_anchor, bind=set_gravity, min=2.0, max=15.0, value=9.81, length=260)
+    panel.append_to_caption("\n\n")
+    button(pos=panel.caption_anchor, text="Estimator: on", bind=toggle_estimator)
     scene.forward = vector(-0.66, -0.22, -0.73)
     scene.range = 2.6
     panel.append_to_caption("\n\n")
@@ -206,9 +214,9 @@ def run():
         frame_count += 1
         if frame_count % 6 == 0:
             true_curve.plot(sim_time, world.ball.mass)
-            est_curve.plot(sim_time, controller.estimator.mass)
+            est_curve.plot(sim_time, controller.mass_in_use)
             readout.text = (f"True mass: {world.ball.mass:.3f} kg    "
-                            f"Estimated: {controller.estimator.mass:.3f} kg")
+                            f"Estimated: {controller.mass_in_use:.3f} kg")
 
         ball_visual.pos = to_vec(world.ball.position)
         fan_direction = world.fan.direction()

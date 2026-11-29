@@ -15,6 +15,7 @@ GRUMPY_AFTER = 30.0
 CLEARANCE = 0.32
 KD_VELOCITY = 10.0
 ACCEL_LIMIT = 15.0
+FIXED_MASS_GUESS = 0.05
 LOOKAHEAD = 0.3
 DODGE_DISTANCE = 0.5
 SEED = 0
@@ -79,6 +80,7 @@ class Controller:
         self.jet_model = jet_model
         self.ball_radius = ball_radius
         self.estimator = MassEstimator()
+        self.estimation_enabled = True
         self.prev_obs = None
         self.pids = [PID(kp=20.0, ki=0.0, kd=0.0, out_min=-ACCEL_LIMIT, out_max=ACCEL_LIMIT)
                      for _ in range(3)]
@@ -93,6 +95,10 @@ class Controller:
     @property
     def is_grumpy(self):
         return self.held_time > GRUMPY_AFTER
+
+    @property
+    def mass_in_use(self):
+        return self.estimator.mass if self.estimation_enabled else FIXED_MASS_GUESS
 
     def update(self, obs, dt):
         if obs.held:
@@ -141,7 +147,8 @@ class Controller:
         self.held_time = 0.0
 
         if (self.prev_obs is not None and not obs.held and not self.prev_obs.held
-                and not obs.in_contact and not self.prev_obs.in_contact):
+                and not obs.in_contact and not self.prev_obs.in_contact
+                and self.estimation_enabled):
             measured_accel = (obs.ball_velocity - self.prev_obs.ball_velocity) / dt
             measured_force = self.jet_model.force_on_ball(
                 self.prev_obs.ball_position, self.prev_obs.ball_velocity, self.ball_radius,
@@ -154,7 +161,7 @@ class Controller:
         accel = accel - KD_VELOCITY * obs.ball_velocity
         accel = np.clip(accel, -ACCEL_LIMIT, ACCEL_LIMIT)
 
-        force = self.estimator.mass * (accel - obs.gravity)
+        force = self.mass_in_use * (accel - obs.gravity)
         force_mag = np.linalg.norm(force)
         if force_mag < 1e-9:
             direction = np.array([0.0, 1.0, 0.0])
