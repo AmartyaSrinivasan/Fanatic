@@ -11,9 +11,12 @@ class MassEstimator:
         self.mass = initial_guess
 
     def update(self, x, force):
-        if np.linalg.norm(x) > self.max_accel :
-            return None
-        
-        self.sxx = self.forgetting * self.sxx + np.dot(x, x)
-        self.sxy = self.forgetting * self.sxy + np.dot(x, force)
-        self.mass = self.sxy/self.sxx
+        if np.linalg.norm(x) > self.max_accel:
+            return False
+        sxx = self.forgetting * self.sxx + np.dot(x, x)
+        sxy = self.forgetting * self.sxy + np.dot(x, force)
+        new_mass = sxy / sxx
+        if not np.isfinite(new_mass) or new_mass <= 0:
+            return False
+        self.sxx, self.sxy, self.mass = sxx, sxy, new_mass
+        return True

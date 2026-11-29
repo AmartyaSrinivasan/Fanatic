@@ -1,5 +1,5 @@
 import numpy as np
-from vpython import (box, sphere, vector, rate, color, scene, mag, cylinder, arrow,
+from vpython import (box, sphere, vector, rate, color, scene, mag,
                      slider, wtext, label, compound, graph, gcurve, canvas)
 from fanatic.physics import Ball, World
 from fanatic.jet import JetModel
@@ -9,15 +9,8 @@ import time
 from fanatic.controller import Controller
 from fanatic.visuals import (CometTail, FloorTiles, to_vec, draw_box_wireframe,
                              draw_floor_grid, make_shadow, update_shadow, AirStreaks, FanModel)
+from fanatic.visuals import BACKGROUND, FLOOR, GRID, EDGES, BALL, TARGET, FAN, AIR
 
-BACKGROUND = vector(0.06, 0.07, 0.11)
-FLOOR      = vector(0.13, 0.15, 0.20)
-GRID       = vector(0.25, 0.30, 0.40)
-EDGES      = vector(0.35, 0.40, 0.50)
-BALL       = vector(1.00, 0.55, 0.15)
-TARGET     = vector(0.20, 0.85, 0.75)
-FAN        = vector(0.75, 0.78, 0.82)
-AIR        = vector(0.40, 0.80, 1.00)
 TRUE_RED   = vector(0.95, 0.35, 0.35)
 EST_BLUE   = vector(0.35, 0.60, 1.00)
 
@@ -59,7 +52,7 @@ def run():
     box_max = np.array([2.0, 3.0, 1.5])
     gravity = np.array([0.0, -9.81, 0.0])
 
-    fan = Fan(position=[0.0, 0.5, 0.0], airflow=7.4, max_speed=40.0, max_accel=80.0,
+    fan = Fan(position=[0.0, 0.3, 0.0], airflow=7.4, max_speed=40.0, max_accel=80.0,
               max_ang_speed=12.0, max_ang_accel=60.0)
     ball = Ball(position=np.array([0.0, 0.7, 0.0]), velocity=np.zeros(3))
     world = World(ball, box_min, box_max, gravity, fan=fan, jet=JetModel())
@@ -198,7 +191,7 @@ def run():
                 ball_velocity=world.ball.velocity.copy(),
                 held=world.held,
                 gravity=world.gravity.copy(),
-                target=target,
+                target=target.copy(),
                 fan_position=world.fan.position.copy(),
                 fan_direction=world.fan.direction().copy(),
                 fan_airflow=world.fan.airflow,
@@ -214,9 +207,8 @@ def run():
         if frame_count % 6 == 0:
             true_curve.plot(sim_time, world.ball.mass)
             est_curve.plot(sim_time, controller.estimator.mass)
-
-        readout.text = (f"True mass: {world.ball.mass:.3f} kg    "
-                        f"Estimated: {controller.estimator.mass:.3f} kg")
+            readout.text = (f"True mass: {world.ball.mass:.3f} kg    "
+                            f"Estimated: {controller.estimator.mass:.3f} kg")
 
         ball_visual.pos = to_vec(world.ball.position)
         fan_direction = world.fan.direction()

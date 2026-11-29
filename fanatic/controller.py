@@ -4,7 +4,7 @@ import numpy as np
 from fanatic.estimator import MassEstimator
 import random
 
-STANDOFF = 0.35
+STANDOFF = 0.45
 LEAD_TIME = 0.15
 ORBIT_RADIUS = 0.6
 ORBIT_SPEED = 1.5
@@ -12,10 +12,12 @@ DODGE_SPEED = 3.0
 DODGE_SPRING = 20.0
 DODGE_DAMPING = 5.0
 GRUMPY_AFTER = 30.0
-CLEARANCE = 0.25
+CLEARANCE = 0.32
+KD_VELOCITY = 10.0
+ACCEL_LIMIT = 15.0
 LOOKAHEAD = 0.3
 DODGE_DISTANCE = 0.5
-seed = 0
+SEED = 0
 
 def _dodge_incoming(fan_pos, ball_pos, ball_vel, gravity):
     speed = np.linalg.norm(ball_vel)
@@ -78,10 +80,11 @@ class Controller:
         self.ball_radius = ball_radius
         self.estimator = MassEstimator()
         self.prev_obs = None
-        self.pids = [PID(kp=20.0, ki=0.0, kd=10.0, out_min=-15.0, out_max=15.0) for _ in range(3)]
+        self.pids = [PID(kp=20.0, ki=0.0, kd=0.0, out_min=-ACCEL_LIMIT, out_max=ACCEL_LIMIT)
+                     for _ in range(3)]
         self.held_time = 0.0
 
-        self.rng = random.Random(seed)
+        self.rng = random.Random(SEED)
         self.orbit_angle = None
         self.dodge_offset = np.zeros(3)
         self.dodge_velocity = np.zeros(3)
@@ -148,6 +151,8 @@ class Controller:
 
         error = obs.target - obs.ball_position
         accel = np.array([pid.update(error[i], dt) for i, pid in enumerate(self.pids)])
+        accel = accel - KD_VELOCITY * obs.ball_velocity
+        accel = np.clip(accel, -ACCEL_LIMIT, ACCEL_LIMIT)
 
         force = self.estimator.mass * (accel - obs.gravity)
         force_mag = np.linalg.norm(force)
@@ -168,7 +173,8 @@ class Controller:
         cd = self.jet_model.drag_coeff
 
         if force_mag > 0:
-            u = np.sqrt(2 * force_mag / (rho * cd * area))
+            u_relative = np.sqrt(2 * force_mag / (rho * cd * area))
+            u = max(0.0, u_relative + np.dot(obs.ball_velocity, direction))
         else:
             u = 0.0
 

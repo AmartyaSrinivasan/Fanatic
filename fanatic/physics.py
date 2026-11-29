@@ -40,10 +40,14 @@ class World:
                 if self.ball.position[i] - self.ball.radius < self.box_min[i]:
                     self.ball.position[i] = self.box_min[i] + self.ball.radius
                     self.ball.velocity[i] = -self.restitution * self.ball.velocity[i]
+                    if abs(self.ball.velocity[i]) < 0.05:
+                        self.ball.velocity[i] = 0.0
             if self.ball.velocity[i] > 0:
                 if self.ball.position[i] + self.ball.radius > self.box_max[i]:
                     self.ball.position[i] = self.box_max[i] - self.ball.radius
                     self.ball.velocity[i] = -self.restitution * self.ball.velocity[i]
+                    if abs(self.ball.velocity[i]) < 0.05:
+                        self.ball.velocity[i] = 0.0
 
     def grab(self):
         self.held = True

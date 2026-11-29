@@ -31,5 +31,5 @@ class PID:
         return clamped_output
 
     def reset(self):
-        self.total = 0
+        self.total = 0.0
         self.old = None
