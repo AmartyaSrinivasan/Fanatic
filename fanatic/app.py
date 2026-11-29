@@ -3,10 +3,20 @@ from vpython import box, sphere, vector, rate, color, scene, mag, cylinder, arro
 from fanatic.physics import Ball, World
 from fanatic.jet import JetModel
 from fanatic.fan import Fan
-from fanatic.interfaces import FanCommand, Observation
+from fanatic.interfaces import Observation
 import time
 from fanatic.controller import Controller
-from fanatic.visuals import CometTail, FloorTiles, to_vec, draw_box_wireframe, draw_floor_grid, make_shadow, update_shadow, draw_floor
+from fanatic.visuals import (CometTail, FloorTiles, to_vec, draw_box_wireframe,
+                             draw_floor_grid, make_shadow, update_shadow)
+
+BACKGROUND = vector(0.06, 0.07, 0.11)   # deep navy, softer than black
+FLOOR      = vector(0.13, 0.15, 0.20)   # dark slate
+GRID       = vector(0.25, 0.30, 0.40)   # muted blue-grey
+EDGES      = vector(0.35, 0.40, 0.50)   # box outline
+BALL       = vector(1.00, 0.55, 0.15)   # warm orange: the hero
+TARGET     = vector(0.20, 0.85, 0.75)   # teal: where it should go
+FAN        = vector(0.75, 0.78, 0.82)   # light steel
+AIR        = vector(0.40, 0.80, 1.00)   # sky blue: the jet
 
 fps = 60
 dt = 1 / 240
@@ -16,39 +26,54 @@ steps = 4
 def run():
     scene.width = 1200
     scene.height = 770
-    scene.background = color.black
+    scene.background = BACKGROUND
+    scene.ambient = color.gray(0.35)
     box_min = np.array([-2.0, 0.0, -1.5])
     box_max = np.array([2.0, 3.0, 1.5])
     gravity = np.array([0.0, -9.81, 0.0])
 
-    
     fan = Fan(position=[0.0, 0.5, 0.0], airflow=7.4, max_speed=40.0, max_accel=80.0,
-          max_ang_speed=12.0, max_ang_accel=60.0)
+              max_ang_speed=12.0, max_ang_accel=60.0)
     ball = Ball(position=np.array([0.0, 0.7, 0.0]), velocity=np.zeros(3))
-    tail = CometTail(ball.radius, color.orange)
     world = World(ball, box_min, box_max, gravity, fan=fan, jet=JetModel())
     controller = Controller(world.jet, ball.radius)
-    fan_visual = cylinder(pos=to_vec(fan.position), axis=to_vec(0.08 * fan.direction()), radius=0.06, color=color.gray(0.6), pickable=False)
-    jet_visual = arrow(pos=to_vec(fan.position), axis=to_vec(0.4 * fan.direction()), shaftwidth=0.02, color=color.cyan, opacity=0.5, pickable=False)
-    ball_visual = sphere(pos=to_vec(ball.position), radius=ball.radius, color=color.orange)
+
+    # Room
+    centre = (box_min + box_max) / 2
+    scene.center = to_vec(centre)
+    floor = FloorTiles(box_min, box_max, colour=FLOOR)
+    draw_floor_grid(box_min, box_max, spacing=0.25, colour=GRID)
+    draw_box_wireframe(box_min, box_max, colour=EDGES)
+
+    # Objects
+    tail = CometTail(ball.radius, BALL)
+    fan_visual = cylinder(pos=to_vec(fan.position), axis=to_vec(0.08 * fan.direction()),
+                          radius=0.06, color=FAN, pickable=False)
+    jet_visual = arrow(pos=to_vec(fan.position), axis=to_vec(0.4 * fan.direction()),
+                       shaftwidth=0.02, color=AIR, opacity=0.5, pickable=False)
+    ball_visual = sphere(pos=to_vec(ball.position), radius=ball.radius, color=BALL)
     ball_shadow = make_shadow(ball.radius)
     fan_shadow = make_shadow(0.06)
 
+    target = np.array([0.0, 1.5, 0.0])
+    sphere(pos=to_vec(target), radius=0.04, color=TARGET, pickable=False)
+
+    # Easter egg
     nag = label(text="Put the ball down.", height=24, color=color.red,
                 box=False, visible=False, pos=to_vec(ball.position))
     skin = vector(0.95, 0.76, 0.6)
     parts = [
-        box(pos=vector(0, 0, 0), size=vector(0.12, 0.08, 0.06), color=skin),          # fist
-        box(pos=vector(0, 0.09, 0.005), size=vector(0.026, 0.11, 0.026), color=skin), # middle finger
+        box(pos=vector(0, 0, 0), size=vector(0.12, 0.08, 0.06), color=skin),                # fist
+        box(pos=vector(0, 0.09, 0.005), size=vector(0.026, 0.11, 0.026), color=skin),       # middle finger
         box(pos=vector(-0.045, 0.045, 0.02), size=vector(0.024, 0.024, 0.03), color=skin),  # folded knuckles
         box(pos=vector(-0.02, 0.045, 0.02), size=vector(0.024, 0.024, 0.03), color=skin),
         box(pos=vector(0.03, 0.045, 0.02), size=vector(0.024, 0.024, 0.03), color=skin),
-        box(pos=vector(0.0, -0.01, 0.04), size=vector(0.08, 0.022, 0.022), color=skin),  # thumb across the front
+        box(pos=vector(0.0, -0.01, 0.04), size=vector(0.08, 0.022, 0.022), color=skin),     # thumb
     ]
     hand = compound(parts, visible=False, pickable=False)
     hand_yaw = 0.0
-    
 
+    # Controls
     def set_mass(s):
         world.ball.mass = s.value
 
@@ -62,16 +87,7 @@ def run():
     scene.append_to_caption("\n\n")
     readout = wtext(text="")
 
-    centre = (box_min + box_max) / 2
-    scene.center = to_vec(centre)
-    
-    size = box_max - box_min
-    draw_box_wireframe(box_min, box_max)
-    floor = FloorTiles(box_min, box_max)
-    draw_box_wireframe(box_min, box_max)
-    draw_floor_grid(box_min, box_max)
-    draw_floor_grid(box_min, box_max)
-
+    # Mouse
     history = []
 
     def record():
@@ -83,7 +99,7 @@ def run():
             return
         if mag(p - ball_visual.pos) < 4 * ball_visual.radius:
             world.grab()
-            ball_visual.clear_trail()
+            tail.reset(world.ball.position)
             scene.userzoom = False
             scene.userspin = False
             scene.userpan = False
@@ -122,30 +138,29 @@ def run():
     scene.bind("mousemove", on_move)
     scene.bind("mouseup", on_up)
 
-    target = np.array([0.0, 1.5, 0.0])
-    sphere(pos=to_vec(target), radius=0.04, color=color.green, pickable=False)  
-
+    # Main loop
     while True:
         rate(fps)
         for _ in range(steps):
             obs = Observation(
-                ball_position = world.ball.position.copy(), 
-                ball_velocity = world.ball.velocity.copy(), 
-                held = world.held, 
-                gravity = world.gravity.copy(), 
-                target = target, 
-                fan_position = world.fan.position.copy(), 
-                fan_direction = world.fan.direction().copy(),
-                fan_airflow = world.fan.airflow,
-                in_contact = world.in_contact(),
+                ball_position=world.ball.position.copy(),
+                ball_velocity=world.ball.velocity.copy(),
+                held=world.held,
+                gravity=world.gravity.copy(),
+                target=target,
+                fan_position=world.fan.position.copy(),
+                fan_direction=world.fan.direction().copy(),
+                fan_airflow=world.fan.airflow,
+                in_contact=world.in_contact(),
                 view_direction=np.array([scene.forward.x, scene.forward.y, scene.forward.z]),
-                )
+            )
             command = controller.update(obs, dt)
             world.fan.apply(command, dt)
             world.step(dt)
+
         readout.text = (f"True mass: {world.ball.mass:.3f} kg    "
                         f"Estimated: {controller.estimator.mass:.3f} kg")
-        
+
         ball_visual.pos = to_vec(world.ball.position)
         fan_visual.pos = to_vec(world.fan.position)
         fan_visual.axis = to_vec(0.08 * world.fan.direction())
@@ -155,7 +170,7 @@ def run():
         update_shadow(fan_shadow, world.fan.position, box_min, box_max, 0.06)
         floor.update(world.fan.position)
         tail.update(world.ball.position, 1 / fps)
-        
+
         nag.visible = controller.is_grumpy
         nag.pos = to_vec(world.fan.position + np.array([0.0, -0.3, 0.0]))
         hand.visible = controller.is_grumpy
@@ -165,4 +180,3 @@ def run():
             target_yaw = np.arctan2(toward_user[0], toward_user[2])
             hand.rotate(angle=target_yaw - hand_yaw, axis=vector(0, 1, 0), origin=hand.pos)
             hand_yaw = target_yaw
-        

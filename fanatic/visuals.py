@@ -2,11 +2,20 @@ import numpy as np
 from vpython import vector, curve, color, cylinder, box, sphere, cone
 from collections import deque
 
+BACKGROUND = vector(0.06, 0.07, 0.11)
+FLOOR      = vector(0.13, 0.15, 0.20)
+GRID       = vector(0.25, 0.30, 0.40)
+EDGES      = vector(0.35, 0.40, 0.50)
+BALL       = vector(1.00, 0.55, 0.15)
+TARGET     = vector(0.20, 0.85, 0.75)
+FAN        = vector(0.75, 0.78, 0.82)
+AIR        = vector(0.40, 0.80, 1.00)
+
 def to_vec(arr):
     return vector(arr[0], arr[1], arr[2])
 
 
-def draw_box_wireframe(box_min, box_max, colour=color.gray(0.5)):
+def draw_box_wireframe(box_min, box_max, colour=EDGES):
     xs, ys, zs = (box_min[0], box_max[0]), (box_min[1], box_max[1]), (box_min[2], box_max[2])
     corners = [np.array([x, y, z]) for x in xs for y in ys for z in zs]
     for i, a in enumerate(corners):
@@ -15,7 +24,7 @@ def draw_box_wireframe(box_min, box_max, colour=color.gray(0.5)):
                 curve(pos=[to_vec(a), to_vec(b)], radius=0.006, color=colour)
 
 
-def draw_floor_grid(box_min, box_max, spacing=0.5, colour=color.gray(0.25)):
+def draw_floor_grid(box_min, box_max, spacing=0.5, colour=GRID):
     y = box_min[1] + 0.001
     for x in np.arange(box_min[0], box_max[0] + 1e-9, spacing):
         curve(pos=[vector(x, y, box_min[2]), vector(x, y, box_max[2])], radius=0.003, color=colour)
@@ -45,7 +54,7 @@ def draw_floor(box_min, box_max, colour=color.gray(0.15)):
 
 class FloorTiles:
 
-    def __init__(self, box_min, box_max, tile=0.25, colour=color.gray(0.15),
+    def __init__(self, box_min, box_max, tile=0.25, colour=FLOOR,
                  hole_radius=0.45, near_distance=0.4, min_opacity=0.1):
         self.floor_y = box_min[1]
         self.hole_radius = hole_radius
