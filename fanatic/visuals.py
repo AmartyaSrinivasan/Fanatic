@@ -1,6 +1,6 @@
 import numpy as np
-from vpython import vector, curve, color, cylinder, box
-
+from vpython import vector, curve, color, cylinder, box, sphere, cone
+from collections import deque
 
 def to_vec(arr):
     return vector(arr[0], arr[1], arr[2])
@@ -70,3 +70,57 @@ class FloorTiles:
         for i in np.nonzero(changed)[0]:
             self.tiles[i].opacity = float(target[i])
             self.current[i] = target[i]
+
+class CometTail:
+    def __init__(self, radius, colour, pieces=18, time_scale=0.1, max_length=1.0,
+                 min_speed=0.5, opacity=0.18, taper=0.7):
+        self.radius = radius
+        self.time_scale = time_scale
+        self.max_length = max_length
+        self.min_speed = min_speed
+        self.opacity = opacity
+        self.taper = taper
+        self.history = deque(maxlen=60)
+        self.pieces = [sphere(radius=radius, color=colour, opacity=0.0,
+                              pickable=False, visible=False) for _ in range(pieces)]
+
+    def update(self, position, frame_dt):
+        self.history.appendleft(np.array(position, dtype=float))
+        if len(self.history) < 2:
+            return self._hide()
+        speed = np.linalg.norm(self.history[0] - self.history[1]) / frame_dt
+        if speed < self.min_speed:
+            return self._hide()
+        length = min(self.max_length, speed * self.time_scale)
+        strength = min(1.0, speed / 3.0)
+        points = list(self.history)
+        n = len(self.pieces)
+        for k, piece in enumerate(self.pieces):
+            along = length * (k + 1) / n
+            where = self._point_along(points, along)
+            if where is None:
+                piece.visible = False
+                continue
+            shrink = (1 - (k + 1) / (n + 1)) ** self.taper
+            piece.pos = to_vec(where)
+            piece.radius = self.radius * shrink
+            piece.opacity = self.opacity * strength
+            piece.visible = True
+
+    @staticmethod
+    def _point_along(points, distance):
+        travelled = 0.0
+        for a, b in zip(points, points[1:]):
+            step = np.linalg.norm(b - a)
+            if travelled + step >= distance and step > 0:
+                return a + (b - a) * (distance - travelled) / step
+            travelled += step
+        return None
+
+    def _hide(self):
+        for piece in self.pieces:
+            piece.visible = False
+
+    def reset(self, position):
+        self.history.clear()
+        self._hide()

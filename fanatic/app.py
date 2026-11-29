@@ -6,7 +6,7 @@ from fanatic.fan import Fan
 from fanatic.interfaces import FanCommand, Observation
 import time
 from fanatic.controller import Controller
-from fanatic.visuals import FloorTiles, to_vec, draw_box_wireframe, draw_floor_grid, make_shadow, update_shadow, draw_floor
+from fanatic.visuals import CometTail, FloorTiles, to_vec, draw_box_wireframe, draw_floor_grid, make_shadow, update_shadow, draw_floor
 
 fps = 60
 dt = 1 / 240
@@ -25,13 +25,12 @@ def run():
     fan = Fan(position=[0.0, 0.5, 0.0], airflow=7.4, max_speed=40.0, max_accel=80.0,
           max_ang_speed=12.0, max_ang_accel=60.0)
     ball = Ball(position=np.array([0.0, 0.7, 0.0]), velocity=np.zeros(3))
+    tail = CometTail(ball.radius, color.orange)
     world = World(ball, box_min, box_max, gravity, fan=fan, jet=JetModel())
     controller = Controller(world.jet, ball.radius)
     fan_visual = cylinder(pos=to_vec(fan.position), axis=to_vec(0.08 * fan.direction()), radius=0.06, color=color.gray(0.6), pickable=False)
     jet_visual = arrow(pos=to_vec(fan.position), axis=to_vec(0.4 * fan.direction()), shaftwidth=0.02, color=color.cyan, opacity=0.5, pickable=False)
-    ball_visual = sphere(
-        pos=to_vec(ball.position), radius=ball.radius, color=color.orange
-    )
+    ball_visual = sphere(pos=to_vec(ball.position), radius=ball.radius, color=color.orange)
     ball_shadow = make_shadow(ball.radius)
     fan_shadow = make_shadow(0.06)
 
@@ -84,6 +83,7 @@ def run():
             return
         if mag(p - ball_visual.pos) < 4 * ball_visual.radius:
             world.grab()
+            ball_visual.clear_trail()
             scene.userzoom = False
             scene.userspin = False
             scene.userpan = False
@@ -154,6 +154,7 @@ def run():
         update_shadow(ball_shadow, world.ball.position, box_min, box_max, ball.radius)
         update_shadow(fan_shadow, world.fan.position, box_min, box_max, 0.06)
         floor.update(world.fan.position)
+        tail.update(world.ball.position, 1 / fps)
         
         nag.visible = controller.is_grumpy
         nag.pos = to_vec(world.fan.position + np.array([0.0, -0.3, 0.0]))
