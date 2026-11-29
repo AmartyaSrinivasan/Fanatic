@@ -1,5 +1,5 @@
 import numpy as np
-from vpython import vector, curve, color, cylinder, box, sphere, compound, ellipsoid
+from vpython import vector, curve, color, cylinder, box, sphere, compound, ellipsoid, arrow
 from collections import deque
 import random
 
@@ -232,3 +232,45 @@ class FanModel:
         self.blades.pos = to_vec(position)
         self.blades.axis = to_vec(d * self.size_along_axis)
         self.blades.up = to_vec(np.cos(self.angle) * e1 + np.sin(self.angle) * e2)
+
+
+class XRay:
+    SAFE = vector(0.4, 1.0, 0.6)
+    BREACH = vector(1.0, 0.3, 0.3)
+
+    def __init__(self, dots=12, horizon=0.6):
+        self.horizon = horizon
+        self.path = [sphere(radius=0.012, color=vector(0.95, 0.9, 0.5), opacity=0.8,
+                            pickable=False, visible=False) for _ in range(dots)]
+        self.force_arrow = arrow(shaftwidth=0.02, color=vector(1.0, 0.35, 0.35),
+                                 pickable=False, visible=False)
+        self.bubble = sphere(radius=0.3, color=self.SAFE, opacity=0.07,
+                             pickable=False, visible=False)
+        self.fan_ghost = sphere(radius=0.03, color=vector(0.6, 0.8, 1.0), opacity=0.5,
+                                pickable=False, visible=False)
+
+    def update(self, on, ball_pos, ball_vel, gravity, force, fan_target, fan_pos, clearance):
+        for dot in self.path:
+            dot.visible = on
+        self.bubble.visible = on
+        self.force_arrow.visible = on and bool(np.linalg.norm(force) > 1e-6)
+        self.fan_ghost.visible = on and fan_target is not None
+        if not on:
+            return
+
+        for k, dot in enumerate(self.path, start=1):
+            t = self.horizon * k / len(self.path)
+            dot.pos = to_vec(ball_pos + ball_vel * t + 0.5 * gravity * t ** 2)
+
+        if self.force_arrow.visible:
+            self.force_arrow.pos = to_vec(ball_pos)
+            self.force_arrow.axis = to_vec(force * 0.5)
+
+        self.bubble.pos = to_vec(ball_pos)
+        self.bubble.radius = clearance
+        breached = np.linalg.norm(fan_pos - ball_pos) < clearance
+        self.bubble.color = self.BREACH if breached else self.SAFE
+        self.bubble.opacity = 0.18 if breached else 0.07
+
+        if fan_target is not None:
+            self.fan_ghost.pos = to_vec(fan_target)

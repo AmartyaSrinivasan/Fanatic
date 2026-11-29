@@ -81,6 +81,8 @@ class Controller:
         self.ball_radius = ball_radius
         self.estimator = MassEstimator()
         self.estimation_enabled = True
+        self.last_force = np.zeros(3)
+        self.last_fan_target = None
         self.prev_obs = None
         self.pids = [PID(kp=20.0, ki=0.0, kd=0.0, out_min=-ACCEL_LIMIT, out_max=ACCEL_LIMIT)
                      for _ in range(3)]
@@ -102,6 +104,8 @@ class Controller:
 
     def update(self, obs, dt):
         if obs.held:
+            self.last_force = np.zeros(3)
+            self.last_fan_target = None
             self.reset()
 
             self.held_time += dt
@@ -199,6 +203,8 @@ class Controller:
             airflow = 0.0
 
         fan_target = _safe_target(obs.fan_position, fan_target, obs.ball_position)
+        self.last_force = force
+        self.last_fan_target = fan_target
 
         return FanCommand(
             target_position=fan_target,

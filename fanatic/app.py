@@ -6,9 +6,9 @@ from fanatic.jet import JetModel
 from fanatic.fan import Fan
 from fanatic.interfaces import Observation
 import time
-from fanatic.controller import Controller
+from fanatic.controller import Controller, CLEARANCE
 from fanatic.visuals import (CometTail, FloorTiles, to_vec, draw_box_wireframe,
-                             draw_floor_grid, make_shadow, update_shadow, AirStreaks, FanModel)
+                             draw_floor_grid, make_shadow, update_shadow, AirStreaks, FanModel, XRay)
 from fanatic.visuals import BACKGROUND, FLOOR, GRID, EDGES, BALL, TARGET, FAN, AIR
 
 TRUE_RED   = vector(0.95, 0.35, 0.35)
@@ -69,6 +69,8 @@ def run():
     tail = CometTail(ball.radius, BALL)
     fan_model = FanModel(FAN)
     air = AirStreaks(AIR, BACKGROUND)
+    xray = XRay()
+    xray_on = [False]
     ball_visual = sphere(pos=to_vec(ball.position), radius=ball.radius, color=BALL)
     ball_shadow = make_shadow(ball.radius)
     fan_shadow = make_shadow(0.15)
@@ -105,12 +107,18 @@ def run():
         controller.estimation_enabled = not controller.estimation_enabled
         b.text = "Estimator: on" if controller.estimation_enabled else "Estimator: off"
 
+    def toggle_xray(b):
+        xray_on[0] = not xray_on[0]
+        b.text = "X-ray: on" if xray_on[0] else "X-ray: off"
+
     panel.append_to_caption("<h2 style='margin:4px 0'>Fanatic</h2>Ball mass (kg)  ")
     slider(pos=panel.caption_anchor, bind=set_mass, min=0.02, max=0.15, value=0.05, length=260)
     panel.append_to_caption("\n\nGravity (m/s²)  ")
     slider(pos=panel.caption_anchor, bind=set_gravity, min=2.0, max=15.0, value=9.81, length=260)
     panel.append_to_caption("\n\n")
     button(pos=panel.caption_anchor, text="Estimator: on", bind=toggle_estimator)
+    panel.append_to_caption(" ")
+    button(pos=panel.caption_anchor, text="X-ray: off", bind=toggle_xray)
     scene.forward = vector(-0.66, -0.22, -0.73)
     scene.range = 2.6
     panel.append_to_caption("\n\n")
@@ -215,8 +223,9 @@ def run():
         if frame_count % 6 == 0:
             true_curve.plot(sim_time, world.ball.mass)
             est_curve.plot(sim_time, controller.mass_in_use)
+            label_text = "Estimated" if controller.estimation_enabled else "Assumed"
             readout.text = (f"True mass: {world.ball.mass:.3f} kg    "
-                            f"Estimated: {controller.mass_in_use:.3f} kg")
+                            f"{label_text}: {controller.mass_in_use:.3f} kg")
 
         ball_visual.pos = to_vec(world.ball.position)
         fan_direction = world.fan.direction()
@@ -230,6 +239,9 @@ def run():
         update_shadow(fan_shadow, world.fan.position, box_min, box_max, 0.15)
         floor.update(world.fan.position)
         tail.update(world.ball.position, 1 / fps)
+        xray.update(xray_on[0], world.ball.position, world.ball.velocity, world.gravity,
+                    controller.last_force, controller.last_fan_target,
+                    world.fan.position, CLEARANCE)
 
         nag.visible = controller.is_grumpy
         nag.pos = to_vec(world.fan.position + np.array([0.0, -0.3, 0.0]))
