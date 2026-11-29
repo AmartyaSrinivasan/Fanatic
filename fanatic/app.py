@@ -41,7 +41,6 @@ fps = 60
 dt = 1 / 240
 steps = 4
 
-
 def run():
     scene.append_to_title(PAGE_CSS)
     scene.width = SCENE_WIDTH
