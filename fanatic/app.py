@@ -51,8 +51,13 @@ def run():
     ball_shadow = make_shadow(ball.radius)
     fan_shadow = make_shadow(0.15)
 
+    inner_min = box_min + np.array([0.4, 0.5, 0.4])
+    inner_max = box_max - np.array([0.4, 0.4, 0.4])
+    draw_box_wireframe(inner_min, inner_max, colour=vector(0.18, 0.22, 0.30))
+
     target = np.array([0.0, 1.5, 0.0])
-    sphere(pos=to_vec(target), radius=0.04, color=TARGET, pickable=False)
+    target_visual = sphere(pos=to_vec(target), radius=0.04, color=TARGET, pickable=False)
+    dragging_target = [False]
 
     nag = label(text="Put the ball down.", height=24, color=color.red,
                 box=False, visible=False, pos=to_vec(ball.position))
@@ -90,9 +95,8 @@ def run():
 
     def on_down(evt):
         p = scene.mouse.project(normal=scene.forward, point=ball_visual.pos)
-        if p is None:
-            return
-        if mag(p - ball_visual.pos) < 4 * ball_visual.radius:
+        q = scene.mouse.project(normal=scene.forward, point=target_visual.pos)
+        if p is not None and mag(p - ball_visual.pos) < 4 * ball_visual.radius:
             world.grab()
             tail.reset(world.ball.position)
             scene.userzoom = False
@@ -100,8 +104,19 @@ def run():
             scene.userpan = False
             history.clear()
             record()
+        elif q is not None and mag(q - target_visual.pos) < 0.15:
+            dragging_target[0] = True
+            scene.userzoom = False
+            scene.userspin = False
+            scene.userpan = False
 
     def on_move(evt):
+        if dragging_target[0]:
+            q = scene.mouse.project(normal=scene.forward, point=target_visual.pos)
+            if q is not None:
+                target[:] = np.clip([q.x, q.y, q.z], inner_min, inner_max)
+                target_visual.pos = to_vec(target)
+            return
         if not world.held:
             return
         p = scene.mouse.project(normal=scene.forward, point=ball_visual.pos)
@@ -117,6 +132,9 @@ def run():
         scene.userzoom = True
         scene.userspin = True
         scene.userpan = True
+        if dragging_target[0]:
+            dragging_target[0] = False
+            return
         now = time.perf_counter()
         while history and now - history[0][0] > 0.1:
             history.pop(0)
@@ -160,10 +178,7 @@ def run():
         fan_model.update(world.fan.position, fan_direction, world.fan.airflow, 1 / fps)
         air_at_ball = np.linalg.norm(world.jet.air_velocity(
             world.ball.position, world.fan.position, fan_direction, world.fan.airflow))
-        if controller.is_grumpy:
-            strength = 1.0
-        else:
-            strength = float(np.clip((air_at_ball - 1.0) / 9.0, 0.0, 1.0))
+        strength = float(np.clip((air_at_ball - 1.0) / 9.0, 0.0, 1.0))
         air.update(world.fan.position, fan_direction, world.fan.airflow, 1 / fps,
                    world.ball.position, ball.radius, strength)
         update_shadow(ball_shadow, world.ball.position, box_min, box_max, ball.radius)
