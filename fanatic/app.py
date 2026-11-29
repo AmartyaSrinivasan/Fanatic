@@ -7,7 +7,7 @@ from fanatic.interfaces import Observation
 import time
 from fanatic.controller import Controller
 from fanatic.visuals import (CometTail, FloorTiles, to_vec, draw_box_wireframe,
-                             draw_floor_grid, make_shadow, update_shadow)
+                             draw_floor_grid, make_shadow, update_shadow, AirStreaks)
 
 BACKGROUND = vector(0.06, 0.07, 0.11)   # deep navy, softer than black
 FLOOR      = vector(0.13, 0.15, 0.20)   # dark slate
@@ -49,8 +49,7 @@ def run():
     tail = CometTail(ball.radius, BALL)
     fan_visual = cylinder(pos=to_vec(fan.position), axis=to_vec(0.08 * fan.direction()),
                           radius=0.06, color=FAN, pickable=False)
-    jet_visual = arrow(pos=to_vec(fan.position), axis=to_vec(0.4 * fan.direction()),
-                       shaftwidth=0.02, color=AIR, opacity=0.5, pickable=False)
+    air = AirStreaks(AIR, BACKGROUND)
     ball_visual = sphere(pos=to_vec(ball.position), radius=ball.radius, color=BALL)
     ball_shadow = make_shadow(ball.radius)
     fan_shadow = make_shadow(0.06)
@@ -73,7 +72,6 @@ def run():
     hand = compound(parts, visible=False, pickable=False)
     hand_yaw = 0.0
 
-    # Controls
     def set_mass(s):
         world.ball.mass = s.value
 
@@ -164,8 +162,8 @@ def run():
         ball_visual.pos = to_vec(world.ball.position)
         fan_visual.pos = to_vec(world.fan.position)
         fan_visual.axis = to_vec(0.08 * world.fan.direction())
-        jet_visual.pos = to_vec(world.fan.position)
-        jet_visual.axis = to_vec(0.4 * world.fan.direction())
+        air.update(world.fan.position, world.fan.direction(), world.fan.airflow, 1 / fps,
+                   world.ball.position, ball.radius)
         update_shadow(ball_shadow, world.ball.position, box_min, box_max, ball.radius)
         update_shadow(fan_shadow, world.fan.position, box_min, box_max, 0.06)
         floor.update(world.fan.position)

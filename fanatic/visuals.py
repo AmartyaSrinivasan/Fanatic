@@ -1,6 +1,7 @@
 import numpy as np
 from vpython import vector, curve, color, cylinder, box, sphere, cone
 from collections import deque
+import random
 
 BACKGROUND = vector(0.06, 0.07, 0.11)
 FLOOR      = vector(0.13, 0.15, 0.20)
@@ -47,13 +48,8 @@ def update_shadow(shadow, position, box_min, box_max, base_radius):
     shadow.radius = base_radius * (1 + 0.25 * height)
     shadow.opacity = max(0.08, 0.5 - 0.12 * height)
 
-def draw_floor(box_min, box_max, colour=color.gray(0.15)):
-    centre = vector((box_min[0] + box_max[0]) / 2, box_min[1] - 0.005, (box_min[2] + box_max[2]) / 2)
-    size = vector(box_max[0] - box_min[0], 0.01, box_max[2] - box_min[2])
-    box(pos=centre, size=size, color=colour, pickable=False)
 
 class FloorTiles:
-
     def __init__(self, box_min, box_max, tile=0.25, colour=FLOOR,
                  hole_radius=0.45, near_distance=0.4, min_opacity=0.1):
         self.floor_y = box_min[1]
@@ -133,3 +129,65 @@ class CometTail:
     def reset(self, position):
         self.history.clear()
         self._hide()
+
+class AirStreaks:
+    def __init__(self, colour, background, nozzle_diameter=0.05, spread=0.1,
+                 streaks=8, length=0.6, segment=0.12, points=10, seed=1):
+        self.colour, self.background = colour, background
+        self.nozzle_radius = nozzle_diameter / 2
+        self.spread = spread
+        self.length = length
+        self.segment = segment
+        self.points = points
+        self.rng = random.Random(seed)
+        self.time = 0.0
+        self.streaks = []
+        for _ in range(streaks):
+            s = {"along": self.rng.uniform(0, length), "curve": curve(radius=0.004)}
+            self._respawn(s, keep_along=True)
+            self.streaks.append(s)
+
+    def _respawn(self, s, keep_along=False):
+        if not keep_along:
+            s["along"] = 0.0
+        s["angle"] = self.rng.uniform(0, 2 * np.pi)
+        s["radial"] = self.rng.uniform(0.0, 0.8)
+        s["phase"] = self.rng.uniform(0, 2 * np.pi)
+
+    def update(self, fan_pos, fan_dir, airflow, frame_dt, ball_pos, ball_radius):
+        self.time += frame_dt
+        if airflow < 0.5:
+            for s in self.streaks:
+                s["curve"].visible = False
+            return
+        d = fan_dir / np.linalg.norm(fan_dir)
+        helper = np.array([0.0, 1.0, 0.0]) if abs(d[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+        e1 = np.cross(d, helper)
+        e1 = e1 / np.linalg.norm(e1)
+        e2 = np.cross(d, e1)
+
+        for s in self.streaks:
+            s["along"] += 0.08 * airflow * frame_dt
+            if s["along"] > self.length:
+                self._respawn(s)
+            around = np.cos(s["angle"]) * e1 + np.sin(s["angle"]) * e2
+            wiggle_dir = -np.sin(s["angle"]) * e1 + np.cos(s["angle"]) * e2
+            pts = []
+            for j in range(self.points):
+                a = s["along"] + self.segment * j / (self.points - 1)
+                width = self.nozzle_radius + self.spread * a
+                wave = 0.012 * np.sin(60 * a + s["phase"] - 12 * self.time)
+                p = fan_pos + a * d + s["radial"] * width * around + wave * wiggle_dir
+                if np.linalg.norm(p - ball_pos) < ball_radius:
+                    break
+                pts.append(to_vec(p))
+            if len(pts) < 2:
+                self._respawn(s)
+                s["curve"].visible = False
+                continue
+            fade = np.sin(np.pi * min(1.0, s["along"] / self.length))
+            c = s["curve"]
+            c.clear()
+            c.append(pos=pts)
+            c.color = self.background + (self.colour - self.background) * fade
+            c.visible = True
