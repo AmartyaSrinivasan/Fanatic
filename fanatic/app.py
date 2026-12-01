@@ -1,3 +1,8 @@
+from pathlib import Path
+import subprocess
+import sys
+import time
+
 import numpy as np
 from vpython import (box, sphere, vector, rate, color, scene, mag,
                      slider, wtext, label, compound, graph, gcurve, canvas, button)
@@ -5,7 +10,6 @@ from fanatic.physics import Ball, World
 from fanatic.jet import JetModel
 from fanatic.fan import Fan
 from fanatic.interfaces import Observation
-import time
 from fanatic.controller import Controller, CLEARANCE
 from fanatic.stats import RecoveryTimer
 from fanatic.visuals import (CometTail, FloorTiles, to_vec, draw_box_wireframe,
@@ -120,6 +124,12 @@ def run():
         move_target_mode[0] = not move_target_mode[0]
         b.text = "Move target: on" if move_target_mode[0] else "Move target: off"
 
+    def launch_volleyball(b):
+        subprocess.Popen(
+            [sys.executable, "-m", "fanatic.volleyball"],
+            cwd=Path(__file__).resolve().parents[1],
+        )
+
     def start_timer():
         settings = (round(world.ball.mass, 3), round(-world.gravity[1], 2),
                     controller.estimation_enabled)
@@ -147,6 +157,8 @@ def run():
     button(pos=panel.caption_anchor, text="Fling test", bind=fling_test)
     panel.append_to_caption(" ")
     button(pos=panel.caption_anchor, text="Move target: off", bind=toggle_move_target)
+    panel.append_to_caption("\n\n")
+    button(pos=panel.caption_anchor, text="Volleyball", bind=launch_volleyball)
     scene.forward = vector(-0.66, -0.22, -0.73)
     scene.range = 2.6
     panel.append_to_caption("\n\n")

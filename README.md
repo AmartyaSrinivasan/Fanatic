@@ -16,6 +16,13 @@ Requires Python 3.12.
 
 Left-drag the ball to grab and fling it. Right-drag to rotate the camera; scroll to zoom.
 
+## Volleyball
+
+Click **Volleyball** in the simulator to open a match in a separate window, or run
+`python -m fanatic.volleyball` from the project folder to start a match directly.
+Matches are first to 11. Use **New match** to draw two new fan personalities, and
+use the mass slider to change the ball's mass while they play.
+
 ## Test
     python -m pytest
 

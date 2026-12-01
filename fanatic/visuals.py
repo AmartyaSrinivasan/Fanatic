@@ -195,7 +195,8 @@ class AirStreaks:
 
 class FanModel:
     def __init__(self, colour, blades=3, blade_length=0.13, blade_width=0.07,
-                 blade_thickness=0.01, hub_radius=0.022, pitch_deg=25, spin_rate=2.0):
+                 blade_thickness=0.01, hub_radius=0.022, pitch_deg=25, spin_rate=2.0,
+                 body_colour=FAN_BODY):
         self.spin_rate = spin_rate
         self.angle = 0.0
 
