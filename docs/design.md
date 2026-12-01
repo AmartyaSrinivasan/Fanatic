@@ -1,8 +1,8 @@
 ## 1. Overview:
-It’s a 3D Python simulation, built with VPython, where a computer-controlled fan keeps a ball floating at a target point inside a box, like a ball balanced above a hairdryer, and brings it back when the user drags, flings or moves it. The controller is told gravity but not the ball’s mass - both of which the user can change mid flight - so it has to estimate the mass from how the ball responds to the airflow. The fan can move, aim in any direction and vary its airflow, but it can only push and must never touch the ball. It’s mainly for me, to learn feedback control and online estimation from the physics up, and the same problems show up in drones carrying unknown loads and in contactless handling of objects.
+It’s a 3D Python simulation, built with VPython, where a computer-controlled fan keeps a ball floating at a target point inside a box, like a ball balanced above a hairdryer, and brings it back when the user drags, flings or moves it. The controller is told gravity but not the ball’s mass - both of which the user can change mid flight - so it has to estimate the mass from how the ball responds to the airflow. The fan can move, aim in any direction and vary its airflow. It pushes with air and uses predictive avoidance to keep clear of the ball. It’s mainly for me, to learn feedback control and online estimation from the physics up, and the same problems show up in drones carrying unknown loads and in contactless handling of objects.
 
 ## 2. Goals:
-In the end, the project includes a ball of unknown mass that hovers at any target, where the flings are recovered, the mass estimate converges and tracks changes, the fan never touches the ball, and automated tests prove all four. In the end, I also hope to add several stats and graphs to make the project seem more cool and interactive to any user.
+In the end, the project includes a ball of unknown mass that hovers at any target, recovers from flings, and has a mass estimate that converges and tracks changes. Automated tests check these behaviours and measure how closely the fan approaches the ball during avoidance and recovery. In the end, I also hope to add several stats and graphs to make the project seem more cool and interactive to any user.
 
 ## 3. Architecture:
 
@@ -65,12 +65,14 @@ The fan can't set the force on the ball directly. It can only set its nozzle air
      U₀ = u / min(1, k·D / z)
 For example, holding a 0.05 kg ball needs about 7.4 m/s of air at the ball; from 0.3 m away, that means a nozzle speed of about 7.6 m/s. The result is then clamped to the fan's airflow limits. A later refinement adds the ball's own velocity along the jet, since drag depends on the air's speed relative to the ball.
 ### 6. Limits and clamps:
-The ball is clamed between the boundaries of the 3D box, and the fan is also clamped outside a certain radius around the ball, ensuring they never touch.
+The box bounds the ball’s motion. The controller routes the fan around a clearance radius of 0.32 m and predicts whether fast incoming throws will pass inside it. While the prediction calls for a dodge, the controller recomputes a waypoint 3 m from the fan each step. This gives the fan room to accelerate despite its usual slowdown as it approaches a target. The single-waypoint detour can still bring the fan inside the 0.25 m contact threshold during recovery.
+
+A simple sidestep estimate uses a straight throw at constant speed `v`, a fan initially at rest, contact distance `r`, and lateral acceleration `a`. Moving sideways by a full `r` takes `sqrt(2r/a)` seconds. Allowing that much time before the ball reaches the original contact boundary gives a starting distance `d = r + v * sqrt(2r/a)`. With `r = 0.25 m` and `a = 80 m/s²`, that is about 0.72 m at 6 m/s and 1.04 m at 10 m/s. The estimate describes this sidestep geometry. Actual separation also depends on the direction of motion, gravity, drag, and the fan’s initial velocity.
 
 ## 7. Modes:
 There are three modes the fan follows.
 - **Hover:** hold the ball steady at the target using the three PIDs and the mass estimate.
-- **Orbit:** while the user holds the ball, circle it at the clearance radius with the jet pointed away; reset the PIDs so they start fresh on release.
+- **Orbit:** while the user holds the ball, circle it with the jet off and reset the PIDs so they start fresh on release.
 - **Recover:** after release, or after a big disturbance, bring the ball back toward the target while keeping clear of it. 
 
 ## 8. Physics model and assumptions
@@ -109,9 +111,8 @@ There are three modes the fan follows.
   release it takes the velocity of the mouse over the last 0.1 s.
 
 - **The fan.** The fan moves with limited speed and acceleration, aims with two angles,
-  and its airflow is clamped to a minimum and maximum. It never touches the ball: the
-  controller keeps it outside a clearance radius sized from the fling-speed cap and the
-  fan's maximum acceleration, so no ball-fan collision is modelled.
+  and its airflow is clamped to a minimum and maximum. The physics model omits a
+  ball-fan collision response. Tests use 0.25 m between centres as a proxy for contact.
 
 
 ## 9. Technology choices
@@ -136,9 +137,10 @@ There are three modes the fan follows.
   bounces lose energy, the ball never escapes the box, held balls don't move, the PID's
   terms and limits behave correctly, and the jet's force points the right way and weakens
   with distance.
-- **Scenario tests (later).** Scripted runs check whole behaviours: flings from every
-  corner are recovered, the mass estimate tracks sudden changes, and the fan never comes
-  closer than the clearance radius.
+- **Scenario tests.** Headless throw tests run the controller, fan, and world together.
+  They track the minimum separation against the 0.25 m contact threshold from release
+  through recovery. Strict expected failures record cases where the initial dodge clears
+  the throw and the fan comes inside that threshold on its return path.
 - **Test the tests.** New tests are run against a known bug first, to confirm they can
   fail, and the "collected N items" count is checked so no test is silently skipped.
 

@@ -17,7 +17,7 @@ KD_VELOCITY = 10.0
 ACCEL_LIMIT = 15.0
 FIXED_MASS_GUESS = 0.05
 LOOKAHEAD = 0.3
-DODGE_DISTANCE = 0.5
+DODGE_DISTANCE = 3.0
 SEED = 0
 
 def _dodge_incoming(fan_pos, ball_pos, ball_vel, gravity):

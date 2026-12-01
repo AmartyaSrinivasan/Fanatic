@@ -80,14 +80,27 @@ def test_move_held_clamps_inside_box():
     assert np.array_equal(world.ball.position, BOX_MAX - world.ball.radius)
 
 def test_hover():
-    fan = Fan(position = [0.0, 0.5, 0.0], airflow = 7.4, tilt = 0.0, turn  = 0.0)
+    airflow = 9.0
+    fan = Fan(position=[0.0, 0.5, 0.0], airflow=airflow)
     jet = JetModel()
-    ball = Ball(position = np.array([0.0, 0.7, 0.0]), velocity=np.array([0.0,0.0,0.0]))
-    world = World(ball=ball, jet=jet, fan=fan, box_min=BOX_MIN.copy(), box_max=BOX_MAX.copy(), gravity=np.array([0.0, -9.81, 0.0]))
-    for i in range(240):
-        world.fan.apply(FanCommand([0.0,0.5,0.0], 0.0,0.0,7.4), 1/240)
-        world.step(1/240)
-    assert (np.linalg.norm(ball.position - [0.0,0.7,0.0])<0.05)
+    ball = Ball(position=np.array([0.0, 0.7, 0.0]), velocity=np.zeros(3))
+    gravity = np.array([0.0, -9.81, 0.0])
+    world = World(ball, BOX_MIN.copy(), BOX_MAX.copy(), gravity, fan=fan, jet=jet)
+    command = FanCommand(fan.position.copy(), tilt=0.0, turn=0.0, airflow=airflow)
+
+    area = np.pi * ball.radius ** 2
+    hover_air_speed = np.sqrt(2 * ball.mass * -gravity[1] / (jet.air_density * jet.drag_coeff * area))
+    hover_distance = jet.k_decay * jet.nozzle_diameter * airflow / hover_air_speed
+    hover_position = fan.position + np.array([0.0, hover_distance, 0.0])
+
+    steps_per_second = 240
+    dt = 1 / steps_per_second
+    for step in range(10 * steps_per_second):
+        fan.apply(command, dt)
+        world.step(dt)
+        if step >= 9 * steps_per_second:
+            assert np.linalg.norm(ball.position - hover_position) < 0.01
+            assert np.linalg.norm(ball.velocity) < 0.02
 
 def test_hard_throw_is_capped():
     world, ball = c()
