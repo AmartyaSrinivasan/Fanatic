@@ -1,4 +1,5 @@
-"""Estimate the ball's mass from measured acceleration and modelled jet force.
+"""
+Estimate the ball's mass from measured acceleration and modelled jet force.
 Supply an updated mass to the controllers as new flight samples arrive.
 """
 

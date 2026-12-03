@@ -1,4 +1,5 @@
-"""Define the volleyball roster's base stats, traits, and colours.
+"""
+Define the volleyball roster's base stats, traits, and colours.
 Players use the stats and traits to play, and the interface displays them.
 """
 

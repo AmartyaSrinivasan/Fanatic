@@ -1,4 +1,5 @@
-"""Model the fan's air velocity at a point and its force on the ball.
+"""
+Model the fan's air velocity at a point and its force on the ball.
 The simulation and controllers use the same drag and centring model.
 """
 

@@ -1,4 +1,5 @@
-"""Turn observations of the ball into fan position, aim, and airflow commands.
+"""
+Turn observations of the ball into fan position, aim, and airflow commands.
 Use the mass estimate to hover, dodge incoming throws, and react while the ball is held.
 """
 
