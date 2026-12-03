@@ -4,6 +4,12 @@ A 3D simulation where a computer-controlled fan keeps a ball floating at a targe
 and recovers it when you drag, fling or move it. The controller doesn't know the ball's
 mass and has to work it out from how the ball moves.
 
+![The fan holding the ball at the target, with X-ray on](docs/main.png)
+
+| Fling recovery | Volleyball mode |
+| --- | --- |
+| ![The fan chasing a flung ball](docs/fling.png) | ![Two fan personalities rallying over the net](docs/volleyball.png) |
+
 ## Setup
 Requires Python 3.12.
  
@@ -88,3 +94,12 @@ See `docs/design.md` for the architecture and design decisions.
 AI assistance (Claude) was used during development for guidance, debugging and review, and to
 write parts of the code, including much of the visual polish, the volleyball mode and some of
 the tests. The core design, physics and control code were built step by step, myself, with AI guidance for learning certain parts of the code.
+Chatgpt was also used to give external feedback on the app. 
+
+## Credits
+
+- Built for FM102 Coding Café (Explorer Track), Plaksha University.
+- [VPython](https://vpython.org) for the 3D scene, controls and graphs.
+- [NumPy](https://numpy.org) for vector maths; [pytest](https://pytest.org) for testing.
+- The jet model uses standard results for a turbulent round jet (centreline speed falling as
+  1/distance, Gaussian profile) and quadratic drag.
