@@ -1,3 +1,8 @@
+"""
+Control one volleyball fan as it reads the ball, gets into position, and hits.
+Use predicted trajectories and personality stats to decide how each fan plays.
+"""
+
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -39,6 +44,7 @@ def _aim(direction):
 
 
 class VolleyPlayer:
+    """Decide where a single fan should wait, intercept the ball, and aim its hits."""
 
     def __init__(self, side, fan, jet, court_min, court_max, rng=None, estimator=None):
         self.side = side
@@ -90,6 +96,7 @@ class VolleyPlayer:
                 * np.pi * ball.radius ** 2 / self.mass_guess(ball))
 
     def _fly(self, ball, start, velocity, gravity, height):
+        # Simulate flight with drag until the ball descends to height, tracking net clearance.
         k = self._drag_k(ball)
         p = np.array(start, dtype=float)
         v = np.array(velocity, dtype=float)
@@ -112,6 +119,7 @@ class VolleyPlayer:
         return np.array([point[0], CONTACT_HEIGHT, point[2]])
 
     def _launch_velocity(self, ball, gravity, aim_point):
+        # Shooting method: raise the launch to clear the net and adjust its range to the aim point.
         g = -gravity[1]
         start = ball.position
         apex = max(NET_HEIGHT + self.apex_above_net, start[1] + 0.3)
@@ -214,6 +222,7 @@ class VolleyPlayer:
         self.fan.apply(FanCommand(self._clamp(self.home(READY_HEIGHT)), 0.0, 0.0, 0.0), dt)
 
     def update(self, ball, gravity, dt, *, opponent_position=None, rally=0):
+        """Choose and apply a FanCommand for one physics step."""
         if self.cooldown > 0:
             self.cooldown -= dt
             return self._wait(dt)
@@ -248,6 +257,7 @@ class VolleyPlayer:
         return self.catch_point is not None and side_of(self.catch_point[0]) == self.side
 
     def _misjudge(self):
+        # Represent a misread as a horizontal offset from the predicted contact point.
         if self.rng is None:
             return np.zeros(3)
         angle = self.rng.uniform(0, 2 * np.pi)
@@ -289,6 +299,7 @@ class VolleyPlayer:
         self.state = "HIT"
         self.hit_time += dt
         self.relaunch_timer -= dt
+        # Recalculate the launch about every 0.05 s as the ball moves during the hit.
         if self.relaunch_timer <= 0:
             self.launch = self._launch_velocity(ball, gravity, self.aim)
             self.relaunch_timer = RELAUNCH_EVERY
@@ -297,6 +308,8 @@ class VolleyPlayer:
         along = np.dot(ball.velocity, self.launch) / launch_speed
         crossed = side_of(ball.position[0]) != self.side
         done = np.linalg.norm(error) < HIT_TOLERANCE or along >= 0.95 * launch_speed
+        # Stop near the planned launch, on crossing, or at the time limit.
+        # Lock out another hit until the ball leaves this side.
         if done or crossed or self.hit_time > HIT_MAX_TIME:
             self.stand_down(AFTER_HIT_REST)
             self.locked = True

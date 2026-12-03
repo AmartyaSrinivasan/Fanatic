@@ -1,3 +1,8 @@
+"""
+Run the interactive single-fan simulation in VPython.
+Handle mouse and panel input, step the controller and world, and draw the results.
+"""
+
 from pathlib import Path
 import subprocess
 import sys

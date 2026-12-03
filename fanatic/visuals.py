@@ -1,3 +1,8 @@
+"""
+Draw the room, shadows, comet tail, air streaks, fan, and X-ray overlay in VPython.
+The single-fan and volleyball apps supply the simulation state for rendering.
+"""
+
 import numpy as np
 from vpython import vector, curve, color, cylinder, box, sphere, compound, ellipsoid, arrow
 from collections import deque

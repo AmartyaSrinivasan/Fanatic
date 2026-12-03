@@ -1,8 +1,14 @@
+"""Define the volleyball roster's base stats, traits, and colours.
+Players use the stats and traits to play, and the interface displays them.
+"""
+
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
 class Personality:
+    """Store a fan's immutable base stats, trait, and display details."""
+
     name: str
     colour: tuple
     spd: int

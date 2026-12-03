@@ -1,3 +1,8 @@
+"""
+Build volleyball matches and manage serving, scoring, and the win target.
+Step the players and court together while sharing one ball mass estimate.
+"""
+
 import numpy as np
 from fanatic.estimator import MassEstimator
 from fanatic.fan import Fan
@@ -33,6 +38,7 @@ def create_match(rng, points_to_win=POINTS_TO_WIN):
 
 
 class VolleyMatch:
+    """Run rallies, award points, and reset the court for each serve."""
 
     def __init__(self, world, players, estimator, rng, base_limits, points_to_win=POINTS_TO_WIN):
         self.world = world

@@ -1,7 +1,14 @@
+"""
+Track the ball's return to its target after a fling.
+The main simulation uses these measurements to display recovery times and best results.
+"""
+
 import numpy as np
 
 
 class RecoveryTimer:
+    """Measure how long the ball takes to settle after a throw."""
+
     def __init__(self, pos_tol=0.05, speed_tol=0.2, hold_time=0.5, timeout=10.0):
         self.pos_tol = pos_tol
         self.speed_tol = speed_tol

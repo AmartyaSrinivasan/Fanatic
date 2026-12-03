@@ -1,7 +1,13 @@
+"""Model the fan's air velocity at a point and its force on the ball.
+The simulation and controllers use the same drag and centring model.
+"""
+
 import numpy as np
 
 
 class JetModel:
+    """Compute air velocity, drag, and centring force for a fan setting."""
+
     def __init__(
         self,
         nozzle_diameter=0.05,
@@ -32,7 +38,9 @@ class JetModel:
             return np.zeros(3)
 
         r = np.linalg.norm(offset)
+        # Centreline speed stays constant near the nozzle, then falls as 1/z.
         u_centre = airflow * min(1.0, self.k_decay * self.nozzle_diameter / z)
+        # Air speed falls off with a Gaussian profile across the jet.
         u = u_centre * np.exp(-((r / w) ** 2))
         return u * fan_dir
 
@@ -46,6 +54,7 @@ class JetModel:
 
         if z > 0:
             u_local = np.linalg.norm(air)
+            # Push the ball back toward the jet's centreline.
             centring = (
                 -self.k_center * 0.5 * self.air_density * area * u_local**2 * offset / w
             )

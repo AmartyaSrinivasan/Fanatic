@@ -1,3 +1,8 @@
+"""
+Define the data exchanged between the simulation and its controller.
+Observation carries the current state and FanCommand carries the requested fan action.
+"""
+
 from dataclasses import dataclass
 import numpy as np
 

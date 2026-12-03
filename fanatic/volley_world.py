@@ -1,3 +1,8 @@
+"""
+Simulate the volleyball court under gravity and the force of both fans' jets.
+Track rebounds off the net and boundaries, and report where the ball first lands.
+"""
+
 import numpy as np
 
 
@@ -6,6 +11,8 @@ def side_of(x):
 
 
 class VolleyWorld:
+    """Advance the ball and report rebounds and floor contacts to the match."""
+
     def __init__(self, ball, fans, jet, court_min, court_max, gravity, net_height,
                  restitution=0.8):
         self.ball = ball
@@ -35,6 +42,7 @@ class VolleyWorld:
         b.velocity += (self.gravity + force / b.mass) * dt
         b.position += b.velocity * dt
 
+        # Send the ball back to its previous side if it reaches the net below the top.
         if abs(b.position[0]) < b.radius and b.position[1] < self.net_height:
             side = side_of(prev_x)
             b.position[0] = side * b.radius

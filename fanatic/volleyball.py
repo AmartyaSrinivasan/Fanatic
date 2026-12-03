@@ -1,3 +1,8 @@
+"""
+Run the volleyball match in a VPython window.
+Draw the court and fans, show the score and player cards, and handle panel controls.
+"""
+
 from html import escape
 import os
 

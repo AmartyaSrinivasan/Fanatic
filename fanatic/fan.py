@@ -1,3 +1,8 @@
+"""
+Apply controller commands to the simulated fan's position, aim, and airflow.
+Limit translation and turning by their respective speed and acceleration caps.
+"""
+
 import numpy as np
 from fanatic.interfaces import FanCommand
 
@@ -30,6 +35,8 @@ def _rotate_toward(a: np.ndarray, b: np.ndarray, step: float) -> np.ndarray:
 
 
 class Fan:
+    """Move and turn the fan toward its commanded targets within its limits."""
+
     def __init__(
         self,
         position: np.ndarray = None,

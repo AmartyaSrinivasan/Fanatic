@@ -1,9 +1,16 @@
+"""
+Simulate the ball inside the single-fan room.
+Advance gravity, jet forces, and wall bounces, and handle grabs and releases from the app.
+"""
+
 from dataclasses import dataclass
 import numpy as np
 
 
 @dataclass
 class Ball:
+    """Store the ball's position, velocity, radius, and mass."""
+
     position: np.ndarray
     velocity: np.ndarray
     radius: float = 0.1
@@ -11,6 +18,8 @@ class Ball:
 
 
 class World:
+    """Advance the ball's motion and enforce the room boundaries."""
+
     def __init__(self, ball, box_min, box_max, gravity, restitution=0.8, fan=None, jet=None, max_release_speed = 10.0):
         self.ball = ball
         self.box_min = box_min
@@ -32,9 +41,11 @@ class World:
                 self.ball.position, self.ball.velocity, self.ball.radius,
                 self.fan.position, self.fan.direction(), self.fan.airflow)
             accel += force / self.ball.mass
+        # Semi-implicit Euler updates velocity before using it to advance position.
         self.ball.velocity += accel * dt
         self.ball.position += self.ball.velocity * dt
 
+        # Stop tiny wall rebounds so the ball can come to rest.
         for i in range(3):
             if self.ball.velocity[i] < 0:
                 if self.ball.position[i] - self.ball.radius < self.box_min[i]:

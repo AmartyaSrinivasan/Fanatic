@@ -1,4 +1,11 @@
+"""
+Implement a reusable PID controller with bounded output.
+The ball controller uses one instance per axis to turn position error into acceleration.
+"""
+
 class PID:
+    """Combine proportional, integral, and derivative terms within output limits."""
+
     def __init__(self, kp, ki, kd, out_min, out_max):
         self.kp = kp
         self.ki = ki

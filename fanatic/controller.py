@@ -1,3 +1,7 @@
+"""Turn observations of the ball into fan position, aim, and airflow commands.
+Use the mass estimate to hover, dodge incoming throws, and react while the ball is held.
+"""
+
 from fanatic.interfaces import Observation, FanCommand
 from fanatic.pid import PID
 import numpy as np
@@ -24,6 +28,7 @@ def _dodge_incoming(fan_pos, ball_pos, ball_vel, gravity):
     speed = np.linalg.norm(ball_vel)
     if speed < 2.5:
         return None
+    # Look ahead LOOKAHEAD seconds under gravity and dodge sideways if the ball comes too close.
     times = np.linspace(0.0, LOOKAHEAD, 10)
     path = [ball_pos + ball_vel * t + 0.5 * gravity * t ** 2 for t in times]
     distances = [np.linalg.norm(fan_pos - p) for p in path]
@@ -52,6 +57,7 @@ def _plane_basis(normal):
 
 
 def _safe_target(fan_pos, target, ball_pos):
+    # Escape if already inside clearance, or choose a waypoint if the straight path comes too close.
     away = fan_pos - ball_pos
     if np.linalg.norm(away) < CLEARANCE:
         if np.linalg.norm(away) < 1e-9:
@@ -76,6 +82,8 @@ def _safe_target(fan_pos, target, ball_pos):
 
 
 class Controller:
+    """Choose how to move and aim the fan to control the ball."""
+
     def __init__(self, jet_model, ball_radius: float):
         self.jet_model = jet_model
         self.ball_radius = ball_radius
@@ -103,6 +111,7 @@ class Controller:
         return self.estimator.mass if self.estimation_enabled else FIXED_MASS_GUESS
 
     def update(self, obs, dt):
+        """Advance the controller by one physics step and return a FanCommand."""
         if obs.held:
             self.last_force = np.zeros(3)
             self.last_fan_target = None
@@ -150,6 +159,7 @@ class Controller:
         self.dodge_velocity = np.zeros(3)
         self.held_time = 0.0
 
+        # Estimate mass only from consecutive samples of free flight.
         if (self.prev_obs is not None and not obs.held and not self.prev_obs.held
                 and not obs.in_contact and not self.prev_obs.in_contact
                 and self.estimation_enabled):
@@ -162,9 +172,11 @@ class Controller:
 
         error = obs.target - obs.ball_position
         accel = np.array([pid.update(error[i], dt) for i, pid in enumerate(self.pids)])
+        # Damp measured ball velocity in place of the PID's derivative term.
         accel = accel - KD_VELOCITY * obs.ball_velocity
         accel = np.clip(accel, -ACCEL_LIMIT, ACCEL_LIMIT)
 
+        # Request m(a - g) so the jet offsets gravity.
         force = self.mass_in_use * (accel - obs.gravity)
         force_mag = np.linalg.norm(force)
         if force_mag < 1e-9:
@@ -175,6 +187,7 @@ class Controller:
         tilt = np.arccos(np.clip(direction[1], -1, 1))
         turn = np.arctan2(direction[2], direction[0])
 
+        # Lead the ball's predicted position to account for the fan's movement lag.
         predicted = (obs.ball_position + obs.ball_velocity * LEAD_TIME
                      + 0.5 * obs.gravity * LEAD_TIME ** 2)
         fan_target = predicted - STANDOFF * direction
@@ -184,6 +197,7 @@ class Controller:
         cd = self.jet_model.drag_coeff
 
         if force_mag > 0:
+            # Invert quadratic drag for air speed relative to the ball.
             u_relative = np.sqrt(2 * force_mag / (rho * cd * area))
             u = max(0.0, u_relative + np.dot(obs.ball_velocity, direction))
         else:
@@ -193,6 +207,7 @@ class Controller:
         k_decay = self.jet_model.k_decay
         nozzle_d = self.jet_model.nozzle_diameter
 
+        # Undo the jet's decay over distance to get the required nozzle speed.
         attenuation = min(1.0, k_decay * nozzle_d / z) if z > 1e-6 else 1.0
         airflow = u / attenuation if attenuation > 1e-6 else u
 
