@@ -1,17 +1,17 @@
 """
-Draw the room, shadows, comet tail, air streaks, fan, and X-ray overlay in VPython.
+Draw the room, shadows, comet tail, air streaks, fan, catch ring, and X-ray overlay in VPython.
 The single-fan and volleyball apps supply the simulation state for rendering.
 """
 
 import numpy as np
-from vpython import vector, curve, color, cylinder, box, sphere, compound, ellipsoid, arrow
+from vpython import vector, curve, color, cylinder, box, sphere, compound, ellipsoid, arrow, ring
 from collections import deque
 import random
 
 BACKGROUND = vector(0.06, 0.07, 0.11)
-FLOOR      = vector(0.13, 0.15, 0.20)
-GRID       = vector(0.25, 0.30, 0.40)
-EDGES      = vector(0.35, 0.40, 0.50)
+FLOOR      = vector(0.17, 0.19, 0.24)
+GRID       = vector(0.18, 0.22, 0.29)
+EDGES      = vector(51 / 255, 64 / 255, 90 / 255)
 BALL       = vector(1.00, 0.55, 0.15)
 TARGET     = vector(0.20, 0.85, 0.75)
 FAN        = vector(0.75, 0.78, 0.82)
@@ -238,6 +238,37 @@ class FanModel:
         self.blades.pos = to_vec(position)
         self.blades.axis = to_vec(d * self.size_along_axis)
         self.blades.up = to_vec(np.cos(self.angle) * e1 + np.sin(self.angle) * e2)
+
+
+class CatchPulse:
+    def __init__(self, colour):
+        self.duration = 0.55
+        self.elapsed = self.duration
+        self.start_radius = 0.11
+        self.start_opacity = 0.85
+        self.ring = ring(radius=self.start_radius, thickness=0.012, color=colour,
+                         visible=False, pickable=False)
+
+    def start(self, target):
+        self.elapsed = 0.0
+        self.ring.pos = to_vec(target)
+        self.ring.radius = self.start_radius
+        self.ring.opacity = self.start_opacity
+        self.ring.visible = True
+
+    def update(self, frame_dt, view_direction):
+        if self.elapsed >= self.duration:
+            return
+
+        self.elapsed += frame_dt
+        if self.elapsed >= self.duration:
+            self.ring.visible = False
+            return
+
+        progress = self.elapsed / self.duration
+        self.ring.axis = view_direction
+        self.ring.radius = self.start_radius + 0.29 * progress
+        self.ring.opacity = self.start_opacity * (1.0 - progress)
 
 
 class XRay:

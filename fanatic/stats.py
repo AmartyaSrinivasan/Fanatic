@@ -21,6 +21,7 @@ class RecoveryTimer:
         self.closest = np.inf
         self.result = None
         self.last_time = None
+        self.new_best = False
         self.settings = None
         self.best = {}
 
@@ -36,6 +37,7 @@ class RecoveryTimer:
         self.closest = np.inf
         self.result = None
         self.last_time = None
+        self.new_best = False
         self.settings = settings
 
     def cancel(self):
@@ -53,7 +55,10 @@ class RecoveryTimer:
                 self.active = False
                 self.result = "recovered"
                 self.last_time = self.calm_since - self.start_time
-                self.best[self.settings] = min(self.best.get(self.settings, np.inf), self.last_time)
+                previous_best = self.best.get(self.settings)
+                self.new_best = previous_best is None or bool(self.last_time < previous_best)
+                if self.new_best:
+                    self.best[self.settings] = self.last_time
         else:
             self.calm_since = None
 

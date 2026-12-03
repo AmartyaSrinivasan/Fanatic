@@ -12,11 +12,11 @@ if os.path.exists(EDGE):
 
 import random
 import numpy as np
-from vpython import scene, rate, vector, color, sphere, box, button, wtext, slider, canvas
+from vpython import scene, rate, vector, color, sphere, box, button, wtext, slider, canvas, curve
 from fanatic.volley_game import COURT_MIN, COURT_MAX, NET_HEIGHT, GRAVITY, DT, VOLLEY_JET, create_match
 from fanatic.visuals import (to_vec, draw_box_wireframe, draw_floor_grid, FanModel, AirStreaks,
                              AIR, CometTail, BACKGROUND, BALL, FAN, GRID, EDGES)
-from fanatic.app import PAGE_CSS
+from fanatic.app import BUTTON_SLATE, BUTTON_TEXT, PAGE_CSS
 
 FPS = 60
 STEPS = 4
@@ -26,16 +26,37 @@ SCENE_WIDTH = 820
 SCENE_HEIGHT = 700
 PANEL_WIDTH = 420
 
-PLAYER_CARD_CSS = """<style>
-.volley-player-card {
+VOLLEY_PANEL_CSS = """<style>
+.volley-scoreboard {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 396px;
     box-sizing: border-box;
-    width: 100%;
+    margin: 0 0 8px;
+    white-space: normal;
+}
+.volley-team-score {
+    padding: 7px 10px;
+    border-radius: 6px;
+    background: #161a24;
+    color: var(--team-colour);
+    font-weight: 600;
+}
+.volley-team-score strong { display: block; font-size: 28px; line-height: 1.12; }
+.volley-team-score small { display: block; color: #a7b0c0; font-weight: normal; }
+.volley-player-card {
+    display: flow-root;
+    box-sizing: border-box;
+    width: 396px;
     margin: 8px 0;
     padding: 10px 12px;
     border: 1px solid #2a3040;
+    border-left: 3px solid var(--team-colour);
     border-radius: 8px;
     background: #161a24;
-    font: 13px/1.35 sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
     white-space: normal;
 }
 .volley-ability-description { color: #a7b0c0; font-size: 12px; }
@@ -51,6 +72,19 @@ PLAYER_CARD_CSS = """<style>
 
 def hex_colour(rgb):
     return "#{:02x}{:02x}{:02x}".format(*(int(c * 255) for c in rgb))
+
+
+def draw_court_markings():
+    x_min, floor_y, z_min = COURT_MIN
+    x_max, _, z_max = COURT_MAX
+    y = floor_y + 0.012
+    near_left = vector(x_min, y, z_min)
+    line_colour = vector(0.48, 0.56, 0.69)
+    curve(pos=[near_left, vector(x_max, y, z_min), vector(x_max, y, z_max),
+               vector(x_min, y, z_max), near_left], radius=0.009,
+          color=line_colour, pickable=False)
+    curve(pos=[vector(0, y, z_min), vector(0, y, z_max)], radius=0.009,
+          color=line_colour, pickable=False)
 
 
 def stat_row(label, value):
@@ -78,7 +112,7 @@ def player_card(player):
     stat_rows = "".join(stat_row(label, value) for label, value in rows)
     total = sum(value for _, value in rows)
     return (
-        f"<div class='volley-player-card'>"
+        f"<div class='volley-player-card' style='--team-colour:{colour}'>"
         f"<b style='color:{colour};font-size:19px'>{escape(stats.name)}</b><br>"
         f"<b style='color:{colour}'>{escape(stats.trait)}</b><br>"
         f"<span class='volley-ability-description'>{escape(stats.description)}</span>"
@@ -89,7 +123,7 @@ def player_card(player):
 
 
 def run():
-    scene.append_to_title(PAGE_CSS + PLAYER_CARD_CSS)
+    scene.append_to_title(PAGE_CSS + VOLLEY_PANEL_CSS)
     scene.width = SCENE_WIDTH
     scene.height = SCENE_HEIGHT
     scene.align = "left"
@@ -104,6 +138,7 @@ def run():
 
     draw_box_wireframe(COURT_MIN, COURT_MAX, colour=EDGES)
     draw_floor_grid(COURT_MIN, COURT_MAX, spacing=0.5, colour=GRID)
+    draw_court_markings()
     depth = COURT_MAX[2] - COURT_MIN[2]
     box(pos=vector(0, NET_HEIGHT / 2, 0), size=vector(0.02, NET_HEIGHT, depth),
         color=color.white, opacity=0.25, pickable=False)
@@ -135,20 +170,22 @@ def run():
         right_card.text = player_card(players[1])
 
     def refresh_status():
-        left = match.personalities[-1]
-        right = match.personalities[1]
-        status_line = (
-            "<b style='font-size:26px'>"
-            f"<span style='color:{hex_colour(left.colour)}'>{match.score[-1]}</span> – "
-            f"<span style='color:{hex_colour(right.colour)}'>{match.score[1]}</span></b>"
-            f" &nbsp; First to {match.points_to_win}<br>{escape(match.message)}"
+        teams = []
+        for player in players:
+            personality = match.personalities[player.side]
+            colour = hex_colour(personality.colour)
+            state = f"<small>{escape(player.state)}</small>" if match.phase == "PLAY" else ""
+            teams.append(
+                f"<div class='volley-team-score' style='--team-colour:{colour}'>"
+                f"{escape(personality.name)}<strong>{match.score[player.side]}</strong>{state}</div>"
+            )
+        scoreboard = "".join(teams)
+        status.text = (
+            f"<div class='volley-scoreboard'>{scoreboard}</div>"
+            f"First to {match.points_to_win}<br>{escape(match.message)}"
             f"<br>Rally {match.rally} · Best rally {match.best_rally}"
             f"<br>Estimated mass {estimator.mass:.3f} kg"
         )
-        if match.phase == "PLAY":
-            status_line += (f"<br>{escape(left.name)} · {players[0].state}"
-                            f" &nbsp; {escape(right.name)} · {players[1].state}")
-        status.text = status_line
 
     def new_match(b=None):
         nonlocal last_phase
@@ -168,7 +205,8 @@ def run():
     slider(pos=panel.caption_anchor, bind=set_mass, min=0.02, max=0.15, value=0.05, length=220)
     mass_text = wtext(pos=panel.caption_anchor, text=" 0.050 kg")
     panel.append_to_caption("\n\n")
-    button(pos=panel.caption_anchor, text="New match", bind=new_match)
+    button(pos=panel.caption_anchor, text="New match", bind=new_match,
+           background=BUTTON_SLATE, color=BUTTON_TEXT)
     panel.append_to_caption("\n\n")
     status = wtext(pos=panel.caption_anchor, text="")
     left_card = wtext(pos=panel.caption_anchor, text="")
